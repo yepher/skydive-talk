@@ -49,16 +49,22 @@ final class SpeechQueue {
         return result
     }
 
-    func enqueue(_ request: SpeechRequest, voice: Voice) {
+    func enqueue(_ request: SpeechRequest, voice: Voice) -> Bool {
         let parts = Self.segments(request.text)
+        guard !parts.isEmpty else {
+            warning = "No speakable text found."
+            return false
+        }
         let used = pending.reduce(0) { $0 + $1.text.utf8.count }
         guard parts.count + count <= Self.capacity, used + request.text.utf8.count <= Self.byteLimit else {
-            warning = "Request skipped. The queue would exceed 128 segments or 32 KiB. Wait or split the text, then copy it again."
-            return
+            warning = "Request skipped. The queue would exceed 128 segments or 32 KiB. Wait or split the text, then try again."
+            return false
         }
         let requestID = UUID()
         pending.append(contentsOf: parts.map { Segment(requestID: requestID, text: $0, voice: voice) })
         advance()
+        // A synchronous playback error can already have removed this request.
+        return pending.contains { $0.requestID == requestID }
     }
 
     func stop() {

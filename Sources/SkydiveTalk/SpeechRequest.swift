@@ -1,10 +1,11 @@
 import Foundation
 
-/// The only way into either speech engine is through this whole-item parser.
+/// Clipboard and explicit menu submissions share body and voice validation.
 struct SpeechRequest: Equatable {
     let text: String
     let voice: String?
 
+    static let byteLimit = 16_384
     private static let opening = "[[skydive]]"
     private static let withVoice = #"[[skydive voice=""#
     private static let closing = "[[/skydive]]"
@@ -14,8 +15,21 @@ struct SpeechRequest: Equatable {
         return start + "Hello from Skydive Talk." + closing
     }
 
+    /// Only Return in the menu editor opts into plain text. Never downgrade a
+    /// malformed envelope to a plain request.
+    init?(submitted input: String) {
+        guard input.utf8.count <= Self.byteLimit else { return nil }
+        if input.contains("[[") || input.contains("]]") {
+            self.init(input)
+        } else {
+            self.init(body: input[...], voice: nil)
+        }
+    }
+
+    /// The clipboard always requires one complete envelope.
     init?(_ input: String) {
-        guard input.utf8.count <= 16_384 else { return nil }
+        guard input.utf8.count <= Self.byteLimit else { return nil }
+        let voice: String?
         var content = input[...]
         if content.last == "\n" || content.last == "\r\n" {
             content.removeLast()
@@ -42,11 +56,16 @@ struct SpeechRequest: Equatable {
             return nil
         }
 
+        self.init(body: content, voice: voice)
+    }
+
+    private init?(body content: Substring, voice: String?) {
         guard !content.contains("[["), !content.contains("]]"),
               content.unicodeScalars.allSatisfy({
                   $0 == "\n" || $0 == "\r" || $0 == "\t" || ($0.value >= 32 && $0.value != 127)
               }) else { return nil }
         text = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
+        self.voice = voice
     }
 }

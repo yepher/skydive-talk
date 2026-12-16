@@ -82,19 +82,43 @@ final class TalkModel {
 
     func poll() {
         guard let request = monitor.nextRequest() else { return }
+        _ = enqueue(request)
+    }
+
+    /// Explicit submissions work independently of clipboard permission and polling.
+    func submit(_ input: String) -> Bool {
+        guard let request = SpeechRequest(submitted: input) else {
+            if input.utf8.count > SpeechRequest.byteLimit {
+                warning = "Text exceeds 16 KiB. Submit a shorter section."
+            } else if input.contains("[[") || input.contains("]]") {
+                warning = "Invalid markup. Use one complete Skydive block or remove the double brackets."
+            } else {
+                warning = "Enter nonempty text without control characters."
+            }
+            return false
+        }
+        warning = nil
+        return enqueue(request)
+    }
+
+    private func enqueue(_ request: SpeechRequest) -> Bool {
         switch backend {
         case .macOS:
             guard let id = resolve(request.voice) else {
                 warning = "Voice unavailable. Choose an installed macOS voice or omit the voice attribute."
-                return
+                return false
             }
-            queue.enqueue(request, voice: .apple(id))
+            return queue.enqueue(request, voice: .apple(id))
         case .kokoro:
             guard request.voice == nil || request.voice == "af_heart" else {
                 warning = "Kokoro Starter supports only af_heart. Omit the voice or use macOS."
-                return
+                return false
             }
-            if let voice { queue.enqueue(request, voice: .heart(voice)) }
+            guard let voice else {
+                warning = "Kokoro is unavailable. Choose macOS or load the starter."
+                return false
+            }
+            return queue.enqueue(request, voice: .heart(voice))
         }
     }
 

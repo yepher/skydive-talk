@@ -1,6 +1,6 @@
 # Skydive Talk
 
-A native macOS clipboard reader for deliberately marked speech. It starts with installed Apple voices, needs no credentials and can also run Kokoro 82M locally. Both engines work offline once their voices are installed.
+A native macOS speech app. Press Return to speak text from the menu bar, or copy a deliberately marked request for automatic playback. It starts with installed Apple voices, needs no credentials and can also run Kokoro 82M locally. Both engines work offline once their voices are installed.
 
 ## Run
 
@@ -13,7 +13,20 @@ open ".build/Skydive Talk.app"
 
 The script checks the vendored sources, builds a release executable, packages resources and signs the app locally with an ad-hoc signature. It does not need a signing account, a separate Metal compiler or a network connection. The result is for local use and is not notarized. For development, `swift run SkydiveTalk` also works. Prefer the app for a consistent pasteboard permission identity.
 
-The default build excludes Sparkle. A [separate, optional updater build](Packaging/Updates.md) links the official SDK and provides a manual **Check for Updates…** command. It is disabled until release metadata is supplied. No appcast or release is configured.
+The default build excludes Sparkle. A [separate, optional updater build](Packaging/Updates.md) links the official SDK and provides a manual **Check for Updates…** command. It is disabled until release metadata is supplied. No appcast or release is configured. See [local release preparation](Packaging/Updates.md#local-release-preparation) for the offline preview on `develop` and release checks on `main`.
+
+## Speak from the menu bar
+
+Click the waveform in the macOS menu bar. Type or paste text into the field and press **Return**. Plain text such as `What time is it?` goes to the selected local voice. A complete block such as `[[skydive voice="af_heart"]]Hello[[/skydive]]` uses the same voice rules as a marked clipboard request. Select Kokoro first for this example.
+
+- The compact panel shows two lines and scrolls for longer text. After four seconds of inactivity, a focused, nonempty field fades to 68% opacity over 0.6 seconds. Its focus outline stays bright. Move the pointer over the field, click, scroll or use an arrow key to restore full visibility without speaking. Reduce Motion, Reduce Transparency and Increase Contrast each disable the fade.
+- Pausing typing never submits or clears text. The unsubmitted draft stays in memory when you dismiss and reopen the panel or press Stop. Quitting discards it. Return still submits a dimmed draft. Use the ellipsis menu to open the main window, review monitoring status or quit.
+- Typing, pasting multiple lines and leaving the field do not submit a draft. Return sends the entire field. A successful submission clears it. Rejected input stays editable and a warning appears in the panel. Later synthesis errors can still skip an accepted request.
+- Each submission is limited to 16,384 UTF-8 bytes, with the same trimming and control character rules as the clipboard protocol. Double brackets (`[[` or `]]`) are reserved for markup. Malformed blocks are rejected.
+- Typing and submitting never require a clipboard read or write. Explicit Paste uses the normal macOS editor. Direct entry works while monitoring is paused or clipboard access is denied.
+- Both paths share one queue in order of acceptance. A copy is accepted when observed at a poll. A Return submission can arrive before an earlier unobserved copy. If you copy a marked request while monitoring and then explicitly submit it, both requests may play. Pause monitoring before copying a block you want to edit first.
+
+## Speak from the clipboard
 
 1. Leave **macOS** selected for immediate use. Choose an installed voice. The preferred Apple voice comes first. The list is refreshed at launch.
 2. Copy the complete line below. **Copy example** in the app does the same thing and replaces the clipboard. A valid copy while monitoring counts as a new speech request.
@@ -23,7 +36,7 @@ The default build excludes Sparkle. A [separate, optional updater build](Packagi
 [[skydive]]Hello from Skydive Talk.[[/skydive]]
 ```
 
-The waveform menu and the main window provide **Pause monitoring** (⇧⌘P) and **Stop speech** (⌘.). Pause stops reading new data. Already accepted speech continues. Resume discards the current clipboard value. Stop ends playback, cancels synthesis, empties the queue and skips any copy already on the clipboard. It leaves monitoring enabled unless already paused. Switching engines also stops and clears work. Quit from the waveform menu to exit.
+The waveform menu and the main window provide **Pause monitoring** (⇧⌘P) and **Stop speech** (⌘.). Pause stops reading the clipboard. Already accepted speech continues. Resume discards the current clipboard value. Stop ends playback, cancels synthesis, empties the queue for both inputs and skips any copy already on the clipboard. It leaves monitoring enabled unless already paused. Switching engines also stops and clears work. Quit from the waveform menu to exit.
 
 ## Exact clipboard protocol
 
@@ -55,7 +68,7 @@ Omit the voice to use the selected voice at arrival. A voice applies only to the
 - Monitoring starts by recording the general pasteboard change count, without reading its contents. Every approximately 350 ms the app checks for a different count. Each observed generation is considered once, including two separate copies of the same text. A value that changes during a read is discarded. The next poll can observe the newer value.
 - **Clipboard delivery is best effort.** The pasteboard holds only the current value. If a sender writes A, B and C between polls, the app may see only C. If C is unmarked, none are spoken. Permission prompts, sleep and system scheduling can extend this window. There is no acknowledgment, retained history, resend, deduplication by text or guarantee of delivery. Prefer a single complete block for a long answer. If sending several blocks, wait for each to appear in playback or the queue before copying the next. Guaranteed delivery needs a different transport with acknowledgments.
 - The app splits accepted blocks in order at sentence boundaries, then prefers clauses or whitespace around a 160-character limit. A longer uninterrupted token is cut at 160 Swift characters. New blocks join the tail, even during playback. Send only new text in each envelope. Recopying a growing response repeats its earlier text.
-- The queue accepts at most **128 segments and 32 KiB of text** including the playing segment. Admission counts the whole incoming trimmed body. If either bound would be exceeded, the entire new request is rejected with a warning. Earlier requests stay in order. Split the block or wait, then copy it again. Malformed or oversized envelopes are ignored silently.
+- The queue accepts at most **128 segments and 32 KiB of text** including the playing segment. Admission counts the whole incoming trimmed body. If either bound would be exceeded, the entire new request is rejected with a warning. Earlier requests stay in order. Split the block or wait, then retry. Malformed or oversized clipboard envelopes are ignored silently.
 - Each segment starts as soon as it is ready. Kokoro renders at most one additional segment ahead of playback. Brief gaps are possible. Core ML may finish a running prediction after Stop. Cancelled results and stale playback callbacks cannot restart or advance speech. On a synthesis or playback-start error, the rest of that request is skipped and the next request can proceed.
 
 ## Kokoro setup and limits
@@ -78,7 +91,7 @@ swift build -c release
 swift test
 ```
 
-The normal tests use synthetic pasteboards, mock speech, fake downloads and temporary files. No real clipboard, network, speakers or starter model are needed. The opt-in integration test verifies a local starter directory, synthesizes synthetic text in memory and checks sample rate, duration, non-silence, finite samples and PCM conversion. It compiles models in a unique temporary directory that it removes afterward, even if the supplied model is inside a signed app. It does not download anything.
+The normal tests use synthetic inputs, mock speech, fake downloads and temporary files. The AppKit editor test inserts text, pastes from a unique private pasteboard and sends the Return command. An offscreen SwiftUI panel checks focus, selection, draft retention and keyboard interaction across the fade. Tests also cover accessibility settings, mixed arrivals, voice metadata, queue pressure, permission denial and late results after Stop. No general clipboard, network, speakers or starter model are needed. The opt-in integration test verifies a local starter directory, synthesizes synthetic text in memory and checks sample rate, duration, non-silence, finite samples and PCM conversion. It compiles models in a unique temporary directory that it removes afterward, even if the supplied model is inside a signed app. It does not download anything.
 
 ```sh
 SKYDIVE_TEST_STARTER="$PWD/.build/KokoroStarter" swift test --filter offlineKokoroSynthesis

@@ -1,5 +1,6 @@
-import Foundation
+import AppKit
 import KokoroTTS
+import SwiftUI
 import Testing
 @testable import SkydiveTalk
 
@@ -30,9 +31,11 @@ private final class FakeAudio: AudioOutput {
     var spoken = [String]()
     var played = [Float]()
     var stopped = 0
+    var failSpeech = false
     var completion: PlaybackCompletion?
 
-    func speak(_ text: String, voiceID: String, finished: @escaping PlaybackCompletion) {
+    func speak(_ text: String, voiceID: String, finished: @escaping PlaybackCompletion) throws {
+        if failSpeech { throw CocoaError(.fileReadUnknown) }
         spoken.append(voiceID + " " + text)
         completion = finished
     }
@@ -88,6 +91,219 @@ struct MonitoringTests {
     private let board = FakeClipboard()
     private let audio = FakeAudio()
     private let marked = SpeechRequest.example()
+
+    @Test func editorOnlySubmitsOnReturnAndRetainsRejectedDrafts() throws {
+        let model = TalkModel(clipboard: board, output: audio, store: FakeStore())
+        let scroll = SpeechEditor.makeScrollView(draft: SpeechDraft())
+        let editor = try #require(scroll.documentView as? SpeechEditor)
+        editor.submit = model.submit
+        let pressReturn = { editor.doCommand(by: #selector(NSResponder.insertNewline(_:))) }
+        editor.insertText("Typed text.", replacementRange: NSRange(location: 0, length: 0))
+        model.poll()
+        #expect(audio.spoken.isEmpty)
+        pressReturn()
+        #expect(editor.string.isEmpty)
+        #expect(audio.spoken == ["mac.one Typed text."])
+        audio.completion?()
+
+        let paste = NSPasteboard.withUniqueName()
+        defer { paste.releaseGlobally() }
+        let block = "[[skydive voice=\"Two\"]]\nPasted text.\n[[/skydive]]"
+        #expect(paste.setString(block, forType: .string))
+        #expect(editor.readSelection(from: paste, type: .string))
+        #expect(editor.string == block)
+        #expect(model.queue.count == 0)
+        pressReturn()
+        #expect(audio.spoken.last == "mac.two Pasted text.")
+        #expect(editor.string.isEmpty)
+        audio.completion?()
+        editor.string = "[[skydive]]Incomplete"
+        pressReturn()
+        #expect(model.warning != nil)
+        #expect(editor.string == "[[skydive]]Incomplete")
+        editor.string = "Retry"
+        audio.failSpeech = true
+        pressReturn()
+        #expect(editor.string == "Retry")
+        #expect(model.warning != nil)
+        #expect(audio.spoken.count == 2)
+        #expect(board.reads == 0)
+    }
+
+    @Test func draftOpacityRespectsAccessibility() {
+        for dim in [false, true] {
+            for transparency in [false, true] {
+                for motion in [false, true] {
+                    for contrast: ColorSchemeContrast in [.standard, .increased] {
+                        let value = SpeechEntry.opacity(dimmed: dim, reduceTransparency: transparency,
+                                                        reduceMotion: motion, contrast: contrast)
+                        if !dim || transparency || motion || contrast == .increased {
+                            #expect(value == 1)
+                        } else {
+                            #expect(value >= 0.65 && value < 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func fadeKeepsFocusAndDraftUntilReturn() async throws {
+        let model = TalkModel(clipboard: board, output: audio, store: FakeStore())
+        let draft = SpeechDraft(delay: .milliseconds(70))
+        let entry = SpeechEntry(draft: draft, submit: model.submit)
+        // Host the real SwiftUI/AppKit bridge without showing a window or taking key focus.
+        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 282, height: SpeechEditor.height),
+                             styleMask: [.titled], backing: .buffered, defer: false)
+        let host = NSHostingView(rootView: entry)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        func findEditor(_ view: NSView) -> SpeechEditor? {
+            if let editor = view as? SpeechEditor { return editor }
+            for child in view.subviews {
+                if let editor = findEditor(child) { return editor }
+            }
+            return nil
+        }
+        try await eventually { findEditor(host) != nil }
+        let editor = try #require(findEditor(host))
+        #expect(window.firstResponder === editor)
+        editor.insertText("Quiet draft.", replacementRange: NSRange(location: 0, length: 0))
+        let selection = editor.selectedRange()
+        try await eventually { draft.dimmed }
+        try await Task.sleep(for: .milliseconds(750))
+        host.layoutSubtreeIfNeeded()
+        #expect(findEditor(host) === editor)
+        #expect(draft.dimmed)
+        #expect(window.firstResponder === editor)
+        #expect(draft.focused)
+        #expect(editor.selectedRange() == selection)
+        #expect(editor.string == "Quiet draft.")
+        #expect(draft.text == editor.string)
+        #expect(audio.spoken.isEmpty)
+        editor.doCommand(by: #selector(NSResponder.moveLeft(_:)))
+        #expect(!draft.dimmed)
+        #expect(audio.spoken.isEmpty)
+        try await eventually { draft.dimmed }
+        draft.reveal() // same non-editing action as pointer movement
+        #expect(!draft.dimmed)
+        #expect(window.firstResponder === editor)
+        try await eventually { draft.dimmed }
+        editor.insertText(" again", replacementRange: editor.selectedRange())
+        #expect(!draft.dimmed)
+        #expect(draft.text == "Quiet draft again.")
+        #expect(window.makeFirstResponder(nil))
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(!draft.focused && !draft.dimmed)
+        #expect(audio.spoken.isEmpty)
+        #expect(board.reads == 0)
+
+        // A fresh view of the same in-memory draft models closing and reopening the panel.
+        window.contentView = nil
+        let reopened = SpeechEditor.makeScrollView(draft: draft)
+        let restored = try #require(reopened.documentView as? SpeechEditor)
+        restored.submit = model.submit
+        #expect(restored.string == "Quiet draft again.")
+        restored.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        #expect(audio.spoken == ["mac.one Quiet draft again."])
+        #expect(draft.text.isEmpty)
+        #expect(restored.string.isEmpty)
+    }
+
+    @Test func idleDoesNotSubmitEvenAfterStopOrRejection() async throws {
+        let model = TalkModel(clipboard: board, output: audio, store: FakeStore())
+        let draft = SpeechDraft(delay: .milliseconds(15))
+        let scroll = SpeechEditor.makeScrollView(draft: draft)
+        let editor = try #require(scroll.documentView as? SpeechEditor)
+        editor.submit = model.submit
+        draft.focus(true)
+        editor.insertText("[[skydive]]Fix", replacementRange: NSRange(location: 0, length: 0))
+        try await eventually { draft.dimmed }
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        #expect(model.warning != nil)
+        #expect(draft.text == "[[skydive]]Fix")
+        model.stop()
+        editor.insertText("[[/skydive]]", replacementRange: editor.selectedRange())
+        try await eventually { draft.dimmed }
+        #expect(audio.spoken.isEmpty)
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(!draft.dimmed)
+        #expect(draft.text.isEmpty)
+        #expect(audio.spoken == ["mac.one Fix"])
+    }
+
+    @Test func menuAndClipboardUseOneFIFOAndFreezeVoiceOnAcceptance() {
+        let model = TalkModel(clipboard: board, output: audio, store: FakeStore())
+        board.copy("Plain menu text.")
+        model.poll()
+        #expect(audio.spoken.isEmpty)
+        #expect(model.submit("  Plain menu text.  "))
+        board.copy("[[skydive voice=\"Two\"]]Clipboard.[[/skydive]]")
+        model.poll()
+        model.poll()
+        model.voiceID = "mac.two"
+        #expect(model.submit("Third. Fourth!"))
+        #expect(model.submit("[[skydive voice=\"mac.one\"]]Fifth.[[/skydive]]"))
+        model.voiceID = "mac.one"
+        #expect(model.queue.count == 5)
+        for _ in 1...5 { audio.completion?() }
+        #expect(audio.spoken == ["mac.one Plain menu text.", "mac.two Clipboard.", "mac.two Third.",
+                                 "mac.two Fourth!", "mac.one Fifth."])
+        #expect(board.reads == 2)
+        #expect(model.activity == .idle)
+    }
+
+    @Test func menuIsIndependentOfClipboardAccessAndRespectsLimits() {
+        board.access = .denied
+        let model = TalkModel(clipboard: board, output: audio, store: FakeStore())
+        #expect(model.submit("Speak."))
+        model.toggleMonitoring()
+        board.copy(marked)
+        model.poll()
+        #expect(model.submit("Speak."))
+        #expect(!model.submit(SpeechRequest.example(voice: "Unknown")))
+        #expect(model.warning != nil)
+        #expect(!model.submit(String(repeating: "Wide. ", count: SpeechQueue.capacity)))
+        #expect(model.warning?.contains("queue") == true)
+        #expect(model.queue.count == 2)
+        model.stop()
+        #expect(model.submit("Again."))
+        #expect(model.warning == nil)
+        #expect(audio.spoken == ["mac.one Speak.", "mac.one Again."])
+        #expect(board.reads == 0)
+        #expect(board.value == marked)
+    }
+
+    @Test func menuKokoroStopDiscardsLateResultsAcrossInputs() async throws {
+        let voice = FakeVoice()
+        let model = TalkModel(clipboard: board, output: audio, store: FakeStore(local: voice))
+        model.checkForStarter()
+        try await eventually { model.starter == .ready }
+        model.select(.kokoro)
+        #expect(!model.submit(SpeechRequest.example(voice: "Two")))
+        #expect(model.warning != nil)
+        #expect(model.submit("[[skydive voice=\"af_heart\"]]First.[[/skydive]]"))
+        try await eventually { await voice.inputs == ["First."] }
+        await voice.finish(1)
+        try await eventually { audio.played == [1] }
+        let latePlayback = audio.completion
+        #expect(model.submit("Next."))
+        try await eventually { await voice.inputs.count == 2 }
+        board.copy(marked)
+        model.poll()
+        #expect(model.queue.count == 3)
+        model.stop()
+        #expect(model.submit("Fresh."))
+        try await eventually { await voice.inputs.count == 3 }
+        await voice.finish(2)
+        await voice.finish(3)
+        try await eventually { audio.played == [1, 3] }
+        latePlayback?()
+        #expect(model.queue.count == 1)
+        #expect(await voice.inputs == ["First.", "Next.", "Fresh."])
+        model.stop()
+    }
 
     @Test func ignoresHistoryOrdinaryAndNonTextAndProcessesEachGenerationOnce() {
         let model = TalkModel(clipboard: board, output: audio, store: FakeStore())

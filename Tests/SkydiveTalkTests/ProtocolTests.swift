@@ -37,3 +37,17 @@ func ignoredInput(_ candidate: String) {
     #expect(SpeechRequest(SpeechRequest.example(voice: String(repeating: "a", count: 128))) != nil)
     #expect(SpeechRequest(SpeechRequest.example(voice: String(repeating: "a", count: 129))) == nil)
 }
+
+@Test func explicitSubmissionUsesTheSameBodyLimitsAndNeverSpeaksBrokenMarkup() {
+    let limit = String(repeating: "é", count: 8192)
+    #expect(SpeechRequest(submitted: limit)?.text == limit)
+    #expect(SpeechRequest(submitted: limit + "a") == nil)
+    #expect(SpeechRequest(submitted: "  First\nSecond \t")?.text == "First\nSecond")
+    #expect(SpeechRequest("  First\nSecond \t") == nil)
+    let marked = SpeechRequest.example(voice: "af_heart")
+    #expect(SpeechRequest(submitted: marked) == SpeechRequest(marked))
+    for bad in ["", " \t\n", "bad\u{0}text", "[[skydive]]Open", "End[[/skydive]]",
+                "Around " + marked, marked + marked, "[[skydive voice=bad]]x[[/skydive]]"] {
+        #expect(SpeechRequest(submitted: bad) == nil)
+    }
+}

@@ -3,11 +3,13 @@ set -eu
 cd "$(dirname "$0")/.."
 starter=no
 sparkle=no
+offline=no
 for option in "$@"; do
     case "$option" in
         --with-starter) starter=yes ;;
         --with-sparkle) sparkle=yes ;;
-        *) echo "Usage: $0 [--with-starter] [--with-sparkle]" >&2; exit 2 ;;
+        --offline) offline=yes ;;
+        *) echo "Usage: $0 [--with-starter] [--with-sparkle] [--offline]" >&2; exit 2 ;;
     esac
 done
 shasum -a 256 -c Vendor/SHA256SUMS --quiet
@@ -15,10 +17,17 @@ mkdir -p .build
 stage=$(mktemp -d "$PWD/.build/packaging.XXXXXX")
 output=.build
 set -- -c release --build-system swiftbuild
+if [ "$offline" = yes ]; then
+    set -- "$@" --disable-automatic-resolution
+fi
 if [ "$sparkle" = yes ]; then
     output=.build/with-sparkle
     mkdir -p "$output"
-    Packaging/sparkle.sh "$stage"
+    if [ "$offline" = yes ]; then
+        Packaging/sparkle.sh "$stage" --offline
+    else
+        Packaging/sparkle.sh "$stage" --allow-download
+    fi
     set -- "$@" --scratch-path "$output/products" \
         -Xswiftc -DSKYDIVE_SPARKLE -Xswiftc "-F$stage" \
         -Xlinker "-F$stage" -Xlinker -rpath -Xlinker '@executable_path/../Frameworks'
