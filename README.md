@@ -1,0 +1,85 @@
+# Skydive Talk
+
+A native macOS clipboard reader for deliberately marked speech. It starts with installed Apple voices, needs no credentials and can also run Kokoro 82M locally. Both engines work offline once their voices are installed.
+
+## Run
+
+On an Apple Silicon Mac with macOS 15 or newer, open **Skydive Talk.app**. To build from source, install Xcode 26 or newer with Swift 6.2 or newer and select its developer directory. Run these commands from the project root.
+
+```sh
+Packaging/build-app.sh
+open ".build/Skydive Talk.app"
+```
+
+The script checks the vendored sources, builds a release executable, packages resources and signs the app locally with an ad-hoc signature. It does not need a signing account, a separate Metal compiler or a network connection. The result is for local use and is not notarized. For development, `swift run SkydiveTalk` also works. Prefer the app for a consistent pasteboard permission identity.
+
+1. Leave **macOS** selected for immediate use. Choose an installed voice. The preferred Apple voice comes first. The list is refreshed at launch.
+2. Copy the complete line below. **Copy example** in the app does the same thing and replaces the clipboard. A valid copy while monitoring counts as a new speech request.
+3. If macOS prompts for clipboard access, allow it for Skydive Talk. On systems exposing **Paste from Other Apps** in System Settings, choose **Always Allow** for unattended monitoring. With Ask or Deny reported, the app suspends reads and displays a notice. After granting permission, copy again. On systems before 15.4 the app cannot inspect the access setting. A failed read is skipped.
+
+```text
+[[skydive]]Hello from Skydive Talk.[[/skydive]]
+```
+
+The waveform menu and the main window provide **Pause monitoring** (⇧⌘P) and **Stop speech** (⌘.). Pause stops reading new data. Already accepted speech continues. Resume discards the current clipboard value. Stop ends playback, cancels synthesis, empties the queue and skips any copy already on the clipboard. It leaves monitoring enabled unless already paused. Switching engines also stops and clears work. Quit from the waveform menu to exit.
+
+## Exact clipboard protocol
+
+Copy a single plain-text item with one complete envelope, without the Markdown fences. Valid examples for an installed macOS voice and the Kokoro starter voice follow.
+
+```text
+[[skydive voice="Samantha"]]This uses an installed Apple voice.[[/skydive]]
+```
+
+```text
+[[skydive voice="af_heart"]]
+This is the first sentence.
+This will play next.
+[[/skydive]]
+```
+
+| Part | Rule |
+| --- | --- |
+| Whole item | At most 16,384 UTF-8 bytes, including markers and an optional single final LF or CRLF. No leading characters, trailing spaces or other surrounding text. Exactly one pasteboard item offering a plain string. Items marked org.nspasteboard.ConcealedType are skipped. |
+| Opening | Exactly `[[skydive]]` or `[[skydive voice="NAME"]]`. Case-sensitive, one ASCII space before voice and straight double quotes. No other attributes or escaping. |
+| NAME | 1–128 UTF-8 bytes. Foundation alphanumerics and the characters space, period, underscore, hyphen and parentheses are allowed. A space cannot be first or last. |
+| Body | Plain text, including multiple lines. Trim leading and trailing Foundation whitespace and newlines. Reject empty text, `[[`, `]]`, DEL and ASCII controls other than tab, LF and CR. There is no nesting or concatenation. |
+| Closing | Exactly `[[/skydive]]`. |
+
+Omit the voice to use the selected voice at arrival. A voice applies only to the active engine. macOS accepts a listed Apple identifier or an exact, unique voice name. Use **Include voice** to see the identifier. Kokoro accepts only `af_heart`. Unsupported voices produce a warning and no speech. Clipboard data cannot change the engine, request a download or control the app.
+
+## Delivery and playback
+
+- Monitoring starts by recording the general pasteboard change count, without reading its contents. Every approximately 350 ms the app checks for a different count. Each observed generation is considered once, including two separate copies of the same text. A value that changes during a read is discarded. The next poll can observe the newer value.
+- **Clipboard delivery is best effort.** The pasteboard holds only the current value. If a sender writes A, B and C between polls, the app may see only C. If C is unmarked, none are spoken. Permission prompts, sleep and system scheduling can extend this window. There is no acknowledgment, retained history, resend, deduplication by text or guarantee of delivery. Prefer a single complete block for a long answer. If sending several blocks, wait for each to appear in playback or the queue before copying the next. Guaranteed delivery needs a different transport with acknowledgments.
+- The app splits accepted blocks in order at sentence boundaries, then prefers clauses or whitespace around a 160-character limit. A longer uninterrupted token is cut at 160 Swift characters. New blocks join the tail, even during playback. Send only new text in each envelope. Recopying a growing response repeats its earlier text.
+- The queue accepts at most **128 segments and 32 KiB of text** including the playing segment. Admission counts the whole incoming trimmed body. If either bound would be exceeded, the entire new request is rejected with a warning. Earlier requests stay in order. Split the block or wait, then copy it again. Malformed or oversized envelopes are ignored silently.
+- Each segment starts as soon as it is ready. Kokoro renders at most one additional segment ahead of playback. Brief gaps are possible. Core ML may finish a running prediction after Stop. Cancelled results and stale playback callbacks cannot restart or advance speech. On a synthesis or playback-start error, the rest of that request is skipped and the next request can proceed.
+
+## Kokoro setup and limits
+
+Select **Kokoro 82M** after the app reports that the starter is ready. If absent, click **Download · 218 MB** and confirm. The only network operation is the user-initiated download or repair of pinned assets from Hugging Face and its download hosts. It sends no clipboard content. No cloud voice backend, credentials, voice cloning, microphone access or background model update is used. A cancelled transfer can leave partial files for a later retry. The app never downloads in response to a copy.
+
+The starter contains 27 files totaling 218,081,866 bytes (about 208 MiB), including the US English **Heart** voice. The app verifies the SHA-256 of the hosted manifest and checks the lengths and hashes of the files before loading. It uses `~/Library/Caches/SkydiveTalk/Kokoro-starter-v2/` for downloaded files and compiled models. Cache eviction can require a new download. An optional bundled copy is used if the cache has no runtime manifest. To package an existing pinned starter folder offline, put its 27 files under `.build/KokoroStarter/` with their manifest-relative paths, then run `Packaging/build-app.sh --with-starter`. The script verifies and copies only those files. The regular build contains no starter model.
+
+- Allow additional disk space for Core ML compilation. The first synthesis can take several seconds. An absent or invalid model leaves macOS speech available. The app starts on macOS speech each launch and never silently reroutes a failed request.
+- The [SDK](https://github.com/mattmireles/kokoro-coreml/blob/a95785c274eb0de623166ce17edf7481b1637134/README/SDK.md) targets Apple Silicon and macOS 15+. Intel is unsupported for this build. Development checks used macOS 26.6.2 and Xcode 27.2. The [model publisher](https://huggingface.co/mattmireles/kokoro-coreml#license) reports a Core ML LSTM stability fix in macOS 26.2. Prefer a current OS.
+- The starter has one 15-second acoustic bucket, a 128-token padded duration input and 24 kHz mono output. The app requests up to 100 characters per internal SDK chunk. The SDK can split again to fit its token budget. A complete request can exceed 15 seconds. Highly unusual text can still fail. Use macOS voices for other languages.
+- The vendored US phonemizer uses dictionary lookup with spelling for unknown words. Names, abbreviations, numbers, symbols and unsupported scripts may be pronounced differently or skipped. The full MLX fallback needs extra build tooling and is omitted here.
+- Markers do not authenticate the sender. Any app able to write to the general clipboard can produce a marked request. The monitor inspects new plain strings locally to classify them. Skydive Talk does not log clipboard text or save a history. The system clipboard and other apps, including clipboard managers and Universal Clipboard, operate independently.
+
+## Verification
+
+```sh
+shasum -a 256 -c Vendor/SHA256SUMS --quiet
+swift build -c release
+swift test
+```
+
+The normal tests use synthetic pasteboards, mock speech, fake downloads and temporary files. No real clipboard, network, speakers or starter model are needed. The opt-in integration test verifies a local starter directory, synthesizes synthetic text in memory and checks sample rate, duration, non-silence, finite samples and PCM conversion. It writes compiled models under TestCompiled alongside the supplied directory. It does not download anything.
+
+```sh
+SKYDIVE_TEST_STARTER="$PWD/.build/KokoroStarter" swift test --filter offlineKokoroSynthesis
+```
+
+See [source pins, changes and license evidence](Vendor/README.md). The SDK, converted model, upstream Kokoro-82M repository and phonemizer sources publish Apache 2.0 terms. The original stock voice listing has no separate license notice for af_heart. Model and voice payloads are excluded from Git.

@@ -1,0 +1,140 @@
+{
+  "version": "starter-e8bf3d4e80d7dd30ed58e343c1527fad09cc9d1f",
+  "files": [
+    {
+      "path": "KokoroRuntimeManifest.json",
+      "bytes": 7106,
+      "sha256": "9fd44cba02b555ffc7dd12ee71249d816c2eab1a9d2cb6bdde42e4a8fbc42195"
+    },
+    {
+      "path": "coreml/hybrid/adain.bin",
+      "bytes": 9547776,
+      "sha256": "42c1298ba5a158f37f0070eb4e5039c709a56c2c313e5d810bf612f46f129287"
+    },
+    {
+      "path": "coreml/hybrid/hybrid_generator_r6.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 77831,
+      "sha256": "cb832370277fa55b7c2162c7102741cbc416fbc47c4424b7270dbb28674cdfce"
+    },
+    {
+      "path": "coreml/hybrid/hybrid_generator_r6.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+      "bytes": 39543916,
+      "sha256": "922e85e22e09e6bbea2839514022f4508126153a05ec4af8edbf94c9d08b765f"
+    },
+    {
+      "path": "coreml/hybrid/hybrid_generator_r6.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "57df0f5adf4745ebf48e9a93e694672e90ef6d821d508f2933dd0a748daf63b2"
+    },
+    {
+      "path": "coreml/hybrid/plan.json",
+      "bytes": 8770,
+      "sha256": "1b36e2b10238337b117515711a3c73726c7f825806f8af3d891d14d9525044de"
+    },
+    {
+      "path": "coreml/kokoro_decoder_pre_15s.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 97206,
+      "sha256": "0804b194becf5603b808b361914758fc733a2c002400376c9e6b7d1c996026fc"
+    },
+    {
+      "path": "coreml/kokoro_decoder_pre_15s.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+      "bytes": 67196224,
+      "sha256": "e99083362de70b2e9186fd954126f1cc5158a1b49ead202af84489abf181e6ff"
+    },
+    {
+      "path": "coreml/kokoro_decoder_pre_15s.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "f05977607c2183070e6b9537cfe39fdfa8f3331ad1be60c6a864f3f76983ea06"
+    },
+    {
+      "path": "coreml/kokoro_duration_ane_front_t128.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 338221,
+      "sha256": "ac32c1c6dff98c783a2eee0aedb1e2482558fb027f1917207e5b2b9d4c5bd88a"
+    },
+    {
+      "path": "coreml/kokoro_duration_ane_front_t128.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+      "bytes": 20161600,
+      "sha256": "65eb22bb1ab26021f820496ec1af0c38539932e8401125f21fb85e1b65f725bc"
+    },
+    {
+      "path": "coreml/kokoro_duration_ane_front_t128.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "877cce0d5b014b3ca0e0dbbe86911f6453f58444d568768ccb565c980dfd39a6"
+    },
+    {
+      "path": "coreml/kokoro_duration_back_t128.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 60994,
+      "sha256": "1c2cb706455a540fffb5ddacf33273d763b81428ad447da290111403db20bf6f"
+    },
+    {
+      "path": "coreml/kokoro_duration_back_t128.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+      "bytes": 18693824,
+      "sha256": "44adfe24c59f4d5ab0ba21e31a65ca68a9af5fc56c82289f41e15f7ecc1896a7"
+    },
+    {
+      "path": "coreml/kokoro_duration_back_t128.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "62b84fe30171d79d88f060cb09eea8a5c721c705dab713337ca953a6b16da057"
+    },
+    {
+      "path": "coreml/kokoro_f0ntrain_ane_back_t600.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 103768,
+      "sha256": "8f9d0c935317c03502dd914d7211619876ede4bd310e32aefce7066c0e70d73b"
+    },
+    {
+      "path": "coreml/kokoro_f0ntrain_ane_back_t600.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+      "bytes": 13151936,
+      "sha256": "640ed6a4a11ba47d97850e35ba1c41453478c67053d80d5278e469ef2e9f0ea1"
+    },
+    {
+      "path": "coreml/kokoro_f0ntrain_ane_back_t600.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "5adabb487996af3a2f90918dc15f06c5635117cca5aecd97f08879818ab2843d"
+    },
+    {
+      "path": "coreml/kokoro_f0ntrain_front_t600.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 11489,
+      "sha256": "986e3571285db4e6790b137850cdd5ad322ea47d7ea4213a604c210c21c1765d"
+    },
+    {
+      "path": "coreml/kokoro_f0ntrain_front_t600.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+      "bytes": 3677632,
+      "sha256": "321678b57ec85361f22b85b8d2f6a92102238085991ced40d9bca44999ece4a0"
+    },
+    {
+      "path": "coreml/kokoro_f0ntrain_front_t600.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "92715683a208b585ad381a90a006e73453defed8a7581ffa7c00dfef27ce7059"
+    },
+    {
+      "path": "coreml/kokoro_generator_fold_poly_15s.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 541779,
+      "sha256": "5afe5608dd74570da5d0ac0c9d76bfd898fa53eb62cd5e3594ec788b5e65c65e"
+    },
+    {
+      "path": "coreml/kokoro_generator_fold_poly_15s.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+      "bytes": 44333740,
+      "sha256": "0f4126e01236cb54e8116be75fc68a0628d2355ae30a7e483a20045c810190dc"
+    },
+    {
+      "path": "coreml/kokoro_generator_fold_poly_15s.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "ac23057ed9ad2b25bf8b57f8e76f81de5cadaf95891a01fd6b5e93eb8465b0ec"
+    },
+    {
+      "path": "runtime/hnsf_weights.json",
+      "bytes": 336,
+      "sha256": "de73b717732da77b31736f67a108d35c478ab116b0a188e9787019b0408c0226"
+    },
+    {
+      "path": "runtime/kokoro-vocab.json",
+      "bytes": 1159,
+      "sha256": "353ca94410fde4575cb091a0ba32b8e99077fde4f38fded506f4f041d22571a3"
+    },
+    {
+      "path": "voices/af_heart.bin",
+      "bytes": 522240,
+      "sha256": "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b"
+    }
+  ]
+}
