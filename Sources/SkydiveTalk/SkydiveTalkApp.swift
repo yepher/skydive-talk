@@ -4,9 +4,15 @@ import SwiftUI
 struct SkydiveTalkApp: App {
     private let model: TalkModel
     private let clipboard: MacClipboard
+    #if SKYDIVE_SPARKLE
+    private let updates: AppUpdates
+    #endif
 
     init() {
         let check = CommandLine.arguments.contains("--check-playback")
+        #if SKYDIVE_SPARKLE
+        updates = AppUpdates(diagnostic: check)
+        #endif
         let clipboard = MacClipboard(board: check ? .withUniqueName() : .general)
         self.clipboard = clipboard
         let audio = MacAudio()
@@ -32,6 +38,11 @@ struct SkydiveTalkApp: App {
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
+            #if SKYDIVE_SPARKLE
+            CommandGroup(after: .appInfo) {
+                UpdateMenuItem(updates: updates)
+            }
+            #endif
             CommandMenu("Speech") {
                 SpeechControls(model: model)
             }
@@ -39,6 +50,11 @@ struct SkydiveTalkApp: App {
 
         MenuBarExtra {
             StatusMenu(model: model)
+            #if SKYDIVE_SPARKLE
+            UpdateMenuItem(updates: updates)
+            #endif
+            Button("Quit Skydive Talk") { NSApp.terminate(nil) }
+                .keyboardShortcut("q")
         } label: {
             Image(systemName: model.monitor.state == .active ? "waveform" : "waveform.slash")
                 .accessibilityLabel("Skydive Talk")
@@ -63,8 +79,6 @@ private struct StatusMenu: View {
             openWindow(id: "controls")
             NSApp.activate(ignoringOtherApps: true)
         }
-        Button("Quit Skydive Talk") { NSApp.terminate(nil) }
-            .keyboardShortcut("q")
     }
 }
 

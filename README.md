@@ -13,6 +13,8 @@ open ".build/Skydive Talk.app"
 
 The script checks the vendored sources, builds a release executable, packages resources and signs the app locally with an ad-hoc signature. It does not need a signing account, a separate Metal compiler or a network connection. The result is for local use and is not notarized. For development, `swift run SkydiveTalk` also works. Prefer the app for a consistent pasteboard permission identity.
 
+The default build excludes Sparkle. A [separate, optional updater build](Packaging/Updates.md) links the official SDK and provides a manual **Check for Updates…** command. It is disabled until release metadata is supplied. No appcast or release is configured.
+
 1. Leave **macOS** selected for immediate use. Choose an installed voice. The preferred Apple voice comes first. The list is refreshed at launch.
 2. Copy the complete line below. **Copy example** in the app does the same thing and replaces the clipboard. A valid copy while monitoring counts as a new speech request.
 3. If macOS prompts for clipboard access, allow it for Skydive Talk. On systems exposing **Paste from Other Apps** in System Settings, choose **Always Allow** for unattended monitoring. With Ask or Deny reported, the app suspends reads and displays a notice. After granting permission, copy again. On systems before 15.4 the app cannot inspect the access setting. A failed read is skipped.
@@ -58,7 +60,7 @@ Omit the voice to use the selected voice at arrival. A voice applies only to the
 
 ## Kokoro setup and limits
 
-Select **Kokoro 82M** after the app reports that the starter is ready. If absent, click **Download · 218 MB** and confirm. The only network operation is the user-initiated download or repair of pinned assets from Hugging Face and its download hosts. It sends no clipboard content. No cloud voice backend, credentials, voice cloning, microphone access or background model update is used. A cancelled transfer can leave partial files for a later retry. The app never downloads in response to a copy.
+Select **Kokoro 82M** after the app reports that the starter is ready. If absent, click **Download · 218 MB** and confirm. In the default app the only network operation is the user-initiated download or repair of pinned assets from Hugging Face and its download hosts. It sends no clipboard content. No cloud voice backend, credentials, voice cloning, microphone access or background model update is used. A cancelled transfer can leave partial files for a later retry. The app never downloads in response to a copy.
 
 The starter contains 27 files totaling 218,081,866 bytes (about 208 MiB), including the US English **Heart** voice. The app verifies the SHA-256 of the hosted manifest and checks the lengths and hashes of the files before loading. It uses `~/Library/Caches/SkydiveTalk/Kokoro-starter-v2/` for downloaded files and compiled models. Cache eviction can require a new download. An optional bundled copy is used if the cache has no runtime manifest. To package an existing pinned starter folder offline, put its 27 files under `.build/KokoroStarter/` with their manifest-relative paths, then run `Packaging/build-app.sh --with-starter`. The script verifies and copies only those files. The regular build contains no starter model.
 
