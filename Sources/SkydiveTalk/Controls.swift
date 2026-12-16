@@ -22,6 +22,11 @@ struct Controls: View {
                 Spacer()
                 Label("On device", systemImage: "lock.fill")
                     .font(.callout).foregroundStyle(.secondary)
+                ShowHelp()
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .font(.title3)
+                    .help("How to Use Skydive Talk")
             }
 
             VStack(alignment: .leading, spacing: 14) {

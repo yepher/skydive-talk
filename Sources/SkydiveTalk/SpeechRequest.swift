@@ -10,9 +10,11 @@ struct SpeechRequest: Equatable {
     private static let withVoice = #"[[skydive voice=""#
     private static let closing = "[[/skydive]]"
 
+    static let exampleText = "Hello from Skydive Talk."
+
     static func example(voice: String? = nil) -> String {
         let start = voice.map { withVoice + $0 + "\"]]" } ?? opening
-        return start + "Hello from Skydive Talk." + closing
+        return start + exampleText + closing
     }
 
     /// Only Return in the menu editor opts into plain text. Never downgrade a

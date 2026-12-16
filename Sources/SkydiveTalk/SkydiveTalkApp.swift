@@ -47,7 +47,18 @@ struct SkydiveTalkApp: App {
             CommandMenu("Speech") {
                 SpeechControls(model: model)
             }
+            CommandGroup(replacing: .help) {
+                ShowHelp()
+            }
         }
+
+        Window("Skydive Talk Help", id: HowToUse.windowID) {
+            HowToUse()
+        }
+        .defaultSize(width: 680, height: 650)
+        .windowResizability(.contentMinSize)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
 
         MenuBarExtra {
             VStack(alignment: .leading, spacing: 8) {
@@ -76,6 +87,7 @@ struct SkydiveTalkApp: App {
                     Menu {
                         Text(model.monitor.state.title)
                         ShowControls()
+                        ShowHelp()
                         #if SKYDIVE_SPARKLE
                         UpdateMenuItem(updates: updates)
                         #endif

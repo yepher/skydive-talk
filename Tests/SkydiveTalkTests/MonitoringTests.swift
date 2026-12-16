@@ -26,7 +26,7 @@ private final class FakeClipboard: Clipboard {
 
 @MainActor
 private final class FakeAudio: AudioOutput {
-    let voices = [MacVoice(id: "mac.one", name: "One", language: "en-US"),
+    var voices = [MacVoice(id: "mac.one", name: "One", language: "en-US"),
                   MacVoice(id: "mac.two", name: "Two", language: "en-GB")]
     var spoken = [String]()
     var played = [Float]()
@@ -91,6 +91,39 @@ struct MonitoringTests {
     private let board = FakeClipboard()
     private let audio = FakeAudio()
     private let marked = SpeechRequest.example()
+
+    @Test func helpExamplesMatchBothInputPathsAndTheSelectedEngine() async throws {
+        audio.voices.append(MacVoice(id: "mac.example", name: "Samantha", language: "en-US"))
+        let voice = FakeVoice()
+        let store = FakeStore(local: voice)
+        let model = TalkModel(clipboard: board, output: audio, store: store)
+        let plain = SpeechRequest.exampleText
+        board.copy(plain)
+        model.poll()
+        #expect(audio.spoken.isEmpty)
+        #expect(model.submit(plain))
+        for example in [HowToUse.clipboardExample, HowToUse.appleExample, HowToUse.heartExample] {
+            let parsed = try #require(SpeechRequest(example))
+            #expect(parsed.text == plain)
+            #expect(SpeechRequest(submitted: example) == parsed)
+        }
+        board.copy(HowToUse.clipboardExample)
+        model.poll()
+        #expect(model.submit(HowToUse.appleExample))
+        for _ in 1...3 { audio.completion?() }
+        #expect(audio.spoken == ["mac.one " + plain, "mac.one " + plain, "mac.example " + plain])
+        #expect(!model.submit(HowToUse.heartExample))
+        model.checkForStarter()
+        try await eventually { model.starter == .ready }
+        model.select(.kokoro)
+        board.copy(HowToUse.heartExample)
+        model.poll()
+        try await eventually { await voice.inputs == [plain] }
+        await voice.finish(1)
+        try await eventually { audio.played == [1] }
+        #expect(await store.downloads == 0)
+        model.stop()
+    }
 
     @Test func editorOnlySubmitsOnReturnAndRetainsRejectedDrafts() throws {
         let model = TalkModel(clipboard: board, output: audio, store: FakeStore())

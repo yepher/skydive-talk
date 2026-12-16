@@ -12,7 +12,7 @@ This explicit build option downloads the [official Swift package archive](https:
 
 The separate output is `.build/with-sparkle/Skydive Talk.app`. It includes the intact macOS framework and nested helpers, plus the [upstream license and third-party notices](https://github.com/sparkle-project/Sparkle/blob/2.11.0/LICENSE) in Contents/Resources/Licenses/Sparkle.txt. The build checks linkage, the relative framework search path and signatures. The outer app is ad-hoc signed for local work. The archive, framework and build products stay under the ignored .build directory.
 
-With the pinned starter files already available as described in [the setup guide](../README.md), exercise the linked tests silently.
+With the pinned starter files already available as described in [the setup guide](../Docs/Guide.md#kokoro-setup-and-limits), exercise the linked tests silently.
 
 ```sh
 Packaging/build-app.sh --with-sparkle --with-starter
