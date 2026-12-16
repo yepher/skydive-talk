@@ -13,7 +13,7 @@ open ".build/Skydive Talk.app"
 
 The script checks the vendored sources, builds a release executable, packages resources and signs the app locally with an ad-hoc signature. It does not need a signing account, a separate Metal compiler or a network connection. The result is for local use and is not notarized. For development, `swift run SkydiveTalk` also works. Prefer the app for a consistent pasteboard permission identity.
 
-The default build excludes Sparkle. A [separate, optional updater build](../Packaging/Updates.md) links the official SDK and provides a manual **Check for Updates…** command. It is disabled until release metadata is supplied. No appcast or release is configured. See [local release preparation](../Packaging/Updates.md#local-release-preparation) for the offline preview on `develop` and release checks on `main`.
+The default build excludes Sparkle. A [configured GitHub Releases build](../Packaging/Updates.md#github-releases-with-heart-and-sparkle) provides **Check for Updates…** and an optional **Automatically Check for Updates** toggle in the app and waveform menus. Scheduled checks start off. Sparkle remembers your choice. Checks contact GitHub and its download hosts without sending speech text. You choose whether to download and install. The local preview has no feed or public key, so update checks are disabled.
 
 For built-in instructions, choose **Help → How to Use Skydive Talk**, click the question mark in the main window, or open the waveform panel’s ellipsis menu. Help is available offline.
 

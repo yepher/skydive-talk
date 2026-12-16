@@ -63,14 +63,41 @@ func rejectsUnsafeUpdateAddress(_ address: String) {
     }
 }
 
+@Test func githubReleasesUsesOnlyTheCanonicalFeed() {
+    var info = releaseInfo()
+    let feed = "https://github.com/yepher/skydive-talk/releases/latest/download/appcast.xml"
+    #expect(UpdatePolicy.githubFeed == feed)
+    info["SUFeedURL"] = feed
+    #expect(UpdatePolicy.permitsChecks(info: info, diagnostic: false))
+    #expect(!UpdatePolicy.permitsChecks(info: info, diagnostic: true))
+    for bad in [feed + "?q=1", feed + "#fragment", feed + "/", feed.replacingOccurrences(of: "yepher", with: "other"),
+                feed.replacingOccurrences(of: "github.com", with: "user@github.com"),
+                feed.replacingOccurrences(of: "github.com", with: "api.github.com"),
+                feed.replacingOccurrences(of: "latest/download", with: "download/v0.1.0")] {
+        info["SUFeedURL"] = bad
+        #expect(!UpdatePolicy.permitsChecks(info: info, diagnostic: false))
+    }
+}
+
 #if SKYDIVE_SPARKLE
 import Sparkle
+
+@Test func schedulingRequiresAnEnabledPreferenceAndAConfiguredRelease() {
+    for scheduled in [false, true] {
+        #expect(UpdatePolicy.allows(.updates, configured: true, scheduled: scheduled))
+        #expect(UpdatePolicy.allows(.updatesInBackground, configured: true, scheduled: scheduled) == scheduled)
+        #expect(!UpdatePolicy.allows(.updates, configured: false, scheduled: scheduled))
+        #expect(!UpdatePolicy.allows(.updatesInBackground, configured: false, scheduled: scheduled))
+    }
+}
 
 @MainActor @Test func linkedUpdaterStaysInactiveWithoutReleaseMetadata() {
     for diagnostic in [false, true] {
         let updates = AppUpdates(diagnostic: diagnostic)
         #expect(!updates.configured)
         #expect(!updates.canCheck)
+        #expect(!updates.offersAutomaticChecks)
+        #expect(!updates.automaticChecks)
         #expect(updates.responds(to: #selector(SPUUpdaterDelegate.updater(_:mayPerform:))))
         #expect(updates.responds(to: #selector(SPUUpdaterDelegate.feedURLString(for:))))
     }

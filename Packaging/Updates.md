@@ -1,8 +1,108 @@
-# Optional Sparkle build
+# Local release preparation
+
+Develop on `develop`. Reserve `main` for reviewed releases. The script uses macOS tools and Xcode's Python 3.9 or newer. It cannot submit for notarization, use a notary profile, push, tag, publish or contact an update feed. The three steps below apply to all distribution channels.
+
+## GitHub Releases with Heart and Sparkle
+
+Use `--github-releases --with-starter`. Supply the verified SDK cache and pinned starter described below. This offline preview builds a fresh ad-hoc app, tests synthesis against its embedded model and verifies the extracted ZIP.
+
+```sh
+/usr/bin/python3 -I -B Packaging/test_release.py -v
+/usr/bin/python3 -I -B Packaging/release.py --dry-run --github-releases --with-starter --version 0.1.0 --build 1
+```
+
+The preview contains no feed or key. Its unsigned `preview.xml` points to a reserved invalid host. Never publish preview artifacts.
+
+### Distribution after separate authorization
+
+1. Use the existing dedicated Sparkle account `skydive-talk`. The SHA-256 of its decoded public key is pinned in `release.py`. Do not replace it casually. Keep protected backups outside Git. Key loss can require manual reinstallation.
+2. The account owner keeps control of the Apple notary profile. Never put passwords, private keys or GitHub tokens in commands, Git, chat or the app.
+3. After authorization, prepare a submission from a clean, reviewed local `main`. Only the initial release uses `--first-release`. Subsequently provide `--previous-feed <last-signed-local-xml>` instead and increase both numbers. No remote history is checked.
+
+```sh
+/usr/bin/python3 -I -B Packaging/release.py --prepare-submission \
+  --github-releases --with-starter --version 0.1.0 --build 1 --first-release \
+  --commit "<reviewed-main-sha>" --account skydive-talk --public-key "<public-ed25519-key>" \
+  --developer-id "Developer ID Application: <name> (<team-id>)"
+```
+
+### Handoff and finalization
+
+**Step 1 — Prepare.** The command above builds fresh tracked sources offline and runs Swift tests, including synthesis against embedded Heart. It signs the app and nested code with hardened runtime and trusted Apple timestamps. After re-extraction it checks team, certificate name, timestamp, runtime, bundle metadata and assets. The ignored `ReleaseArtifacts/submission-…/` folder contains the submission ZIP, `SHA256SUMS` and `submission.json`. Keep the folder intact and record the digest separately. Never distribute this ZIP.
+
+**Step 2 — Account owner only.** In that submission folder verify the hash against your independent record. Only when ready to upload the entire app including the model to Apple, run the following manually. Keep the JSON beside the ZIP and retain the submission ID. Use a fresh result filename for a retry.
+
+```sh
+shasum -a 256 -c SHA256SUMS
+xcrun notarytool submit "<exact-submission-zip>" --keychain-profile "<profile-name>" \
+  --wait --output-format json > notary-result.json
+```
+
+**Step 3 — Only after Accepted and separate approval.** From the project root, repeat the original preparation command with identical inputs, replacing `--prepare-submission` with the following arguments.
+
+```sh
+--finalize --accepted-sha256 "<independently-recorded-zip-digest>" \
+  --notary-result "<path-to-notary-result.json>"
+```
+
+Finalization requires an Accepted response with a submission UUID, rejects responses older than the ZIP and checks the original hash, metadata, inputs and commit. The JSON is an operator handoff and cannot cryptographically bind a ticket to the archive. Finalization works on a verified copy, requires a valid Apple staple for that app, checks Gatekeeper, repackages it and repeats verification. Sparkle signing of the final ZIP and XML occurs only here. Failures leave the submission available for retry. Existing output directories are never replaced. The final `ReleaseArtifacts/signed-…/` is the only distribution source.
+
+The fixed `SUFeedURL` is `https://github.com/yepher/skydive-talk/releases/latest/download/appcast.xml`. No override or credentials are accepted. The signed XML pins the ZIP to its own tag, for example `https://github.com/yepher/skydive-talk/releases/download/v0.1.0/SkydiveTalk-0.1.0-1-arm64-heart.zip`. Never store a redirected CDN URL.
+
+After separate publication approval, attach the final ZIP, exact signed `appcast.xml` and `SHA256SUMS` to the matching `vX.Y.Z` draft. Verify the names and hashes before publishing as the latest stable release. Every latest release must carry both assets. GitHub's [latest asset link](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) requires anonymous access for this client. Verify live redirects, downloaded bytes, a signed upgrade and relaunch when releases exist.
+
+## Standalone GitHub distribution
+
+Use `--github-only` for manual installation without Sparkle. The script rejects Sparkle options in this mode. Existing standalone installations need a manual replacement to acquire the updater.
+
+### Choose the voice payload
+
+| GitHub-only build | First use on a fresh Mac |
+| --- | --- |
+| Default | Installed macOS voices work immediately. Heart requires a confirmed download from Hugging Face or an offline copy of the starter. |
+| `--with-starter` | Includes the US English Heart voice and model. The app verifies and loads them locally. Wait for the starter to become ready, then select **Kokoro 82M**. The app starts with macOS speech selected. |
+
+Both target Apple Silicon and macOS 15 or later. The starter is 27 pinned files totaling 218,081,866 bytes. For signed preparation, put the manifest-relative files in `.build/KokoroStarter/` on the build Mac. The script stages only verified entries. The builder verifies them again before embedding them. The release checks the pinned manifest, exact payload, Kokoro license and notices both before signing and after extraction. Never modify a signed app to add models.
+
+For a separate offline transfer, provide the same 27 files with paths intact, a checksum, the license and notices. With the app closed, place the files directly in `~/Library/Caches/SkydiveTalk/Kokoro-starter-v2/` on the receiving account. The runtime manifest must be at the top level. There is no asset installer or separate archive generator. Do not transfer compiled models. macOS can evict this cache. A cached runtime manifest takes precedence over the bundled starter, so a corrupt cache can require repair. Initial Core ML compilation needs time and writable cache space outside the app.
+
+Review [the source and model notices](../Vendor/README.md#optional-starter-model-and-stock-voice) before redistributing either form. The Apache 2.0 evidence for `af_heart` is repository-level. Separate voice rights and training data have not been independently cleared. Preserve the license, applicable notices, attribution and change disclosures. See [setup and testing](../Docs/Guide.md#kokoro-setup-and-limits).
+
+### Offline packaging preview
+
+Supply a trusted, already built ordinary `.build/Skydive Talk.app` with the requested version, build and payload. Choose the matching preview command.
+
+```sh
+/usr/bin/python3 -I -B Packaging/test_release.py -v
+/usr/bin/python3 -I -B Packaging/release.py --github-only --dry-run --version 0.1.0 --build 1
+/usr/bin/python3 -I -B Packaging/release.py --github-only --dry-run --version 0.1.0 --build 1 --with-starter
+```
+
+This preview checks the existing signature, arm64 support, dependencies and metadata. It creates a ZIP, extracts it and rechecks the app. It never builds, signs, runs Swift tests, launches the app or accesses a signing profile. Missing or mismatched input stops the preview. The existing bundle alone cannot establish source provenance. Never distribute preview files.
+
+### Signed preparation after approval
+
+Confirm the release history and the full reviewed local `main` SHA separately. Start from a clean tree. Use an authorized Developer ID Application identity and an existing `notarytool` Keychain profile for that team. If necessary, the account owner can provision a profile privately using [Apple's notarization procedure](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow). Keep passwords and private keys out of commands, files in this project and logs.
+
+```sh
+/usr/bin/python3 -I -B Packaging/release.py --github-only --with-starter \
+  --prepare-submission --version 0.1.0 --build 1 --first-release \
+  --commit "<full-reviewed-main-sha>" \
+  --developer-id "Developer ID Application: <name> (<team-id>)"
+
+```
+
+Omit `--with-starter` for the smaller app. Use `--first-release` only for the first release. Subsequently provide `--previous-version X.Y.Z --previous-build N` from trusted release records. Both new values must increase. The script cannot confirm release history or remote refs offline.
+
+Use the same three-step handoff above. The standalone path signs just the app and skips Sparkle keys, feed and archive signatures.
+
+Outputs are a ZIP and `SHA256SUMS` in `ReleaseArtifacts/signed-SkydiveTalk-<version>-<build>-arm64-github-only[-heart]/`. Verify the checksum, then test the extracted app on a clean Mac offline, including first-run model loading and actual Heart playback. Recheck signature integrity after use. Publication and future replacements are manual, separately authorized steps.
+
+## Optional Sparkle build
 
 Skydive Talk has a local integration with [Sparkle 2.11.0](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0). The ordinary build omits the framework. Neither build currently has an update feed, release signing identity or Sparkle public key. There is no hosted release to install.
 
-## Build and inspect locally
+### Build and inspect locally
 
 ```sh
 Packaging/build-app.sh --with-sparkle
@@ -21,9 +121,7 @@ Packaging/check-app.sh --with-sparkle
 
 The tests use synthetic configuration data and never check a real feed. They also verify the signed app before and after in-memory speech synthesis. The separate `--play` option exercises audio via a private pasteboard. The updater is disabled in that diagnostic even with valid release settings.
 
-## Local release preparation
-
-Develop on `develop`. Reserve `main` for reviewed releases. There is no Actions workflow. The local script uses macOS tools and the standard library in Xcode's Python 3.9 or newer. It cannot push, tag, publish or contact the update host.
+## Sparkle on a separate static host
 
 ### Offline preview
 
@@ -40,7 +138,7 @@ Look in `.build/releases/preview-SkydiveTalk-0.1.0-1-arm64/` for a preview ZIP, 
 
 ### Future signed preparation
 
-Only after separate approval, `--prepare-with-apple` uses existing credentials and sends the app to Apple. It requires all of the following on a clean local `main`. The script checks the exact local commit, without querying the remote.
+Use the same three-step workflow with the following options on clean local `main`. The script checks the exact local commit without querying the remote.
 
 | Option | Required decision |
 | --- | --- |
@@ -49,19 +147,19 @@ Only after separate approval, `--prepare-with-apple` uses existing credentials a
 | `--previous-feed` or `--first-release` | Supply a trusted local copy of the last published XML. Its Sparkle signature and bundle ID are checked. Only the initial release may use the explicit first-release declaration. Offline tooling cannot establish whether a feed is the latest or whether a first-release declaration is true. |
 | `--feed-url` | Dedicated HTTPS directory ending in /appcast.xml. Adjacent versioned ZIPs must be readable by the intended audience. No GitHub repository URLs, tokens, query strings or private path components. |
 | `--public-key`, `--account` | Expected public Ed25519 key and the name of an existing, app-specific Sparkle Keychain account. The SDK's lookup-only `generate_keys -p` must return the same key. |
-| `--developer-id`, `--notary-profile` | Exact Developer ID Application identity including team ID and an existing notarytool Keychain profile. Never pass passwords or private keys. |
+| `--developer-id` | Exact Developer ID Application identity including team ID. The account owner submits separately. |
 
-The script signs the Sparkle XPC services, Autoupdate, Updater.app, framework and app in order with timestamps and hardened runtime. It preserves Downloader entitlements. It submits a temporary ZIP to Apple, requires acceptance, staples the app and checks Gatekeeper. It then creates and reopens the final ZIP, validates the signature and ticket, and uses the pinned tools to sign and verify the ZIP and the complete XML feed. The feed identifies this app, its minimum OS and arm64 requirement. It omits release notes. Any future external notes must be signed.
+The script signs Sparkle's XPC services, Autoupdate, Updater.app, framework and app in order. It preserves Downloader entitlements. The final signed feed identifies this app, minimum OS and arm64 requirement. External release notes would also need signing.
 
-Successful output stays under `.build/releases/signed-…/`. There is one ZIP for both installation and updates. No DMG, model, tags or automatic publication. After a separate authorization, verify SHA256SUMS and test a staged upgrade. Upload the immutable ZIP before replacing appcast.xml, preserving the signed bytes. Back up the last published XML for the next release.
+Successful output stays under `ReleaseArtifacts/signed-…/`. There is one ZIP for both installation and updates. No DMG, model, tags or automatic publication. After a separate authorization, verify SHA256SUMS and test a staged upgrade. Upload the immutable ZIP before replacing appcast.xml, preserving the signed bytes. Back up the last published XML for the next release.
 
-## Behavior after release configuration
+### Behavior after Sparkle release configuration
 
-- **Check for Updates…** is available in the application and waveform menus. It stays disabled if required bundle metadata is missing or unsafe. Sparkle's controller is created lazily on a manual check and shared by both commands. The app disallows scheduled checks, automatic installs and installer packages. The user can review, download and install a valid app update through Sparkle's standard UI.
-- The feed must use HTTPS without user information, a query or fragment. Only the bundled URL is used. The app never provides clipboard data to the updater. A manual check can expose network metadata such as the IP address and request headers to the host and its CDN.
+- **Check for Updates…** appears in the app and waveform menus. Missing or unsafe settings and playback diagnostics disable the updater. In a configured GitHub Releases build, **Automatically Check for Updates** is off by default. Sparkle remembers the user's choice and schedules checks when enabled. The separate static-host mode remains manual. Automatic downloads, installs and installer packages are disabled.
+- Sparkle handles checks and redirects directly. There is no extra network preflight. Standard background failures are quiet. A manual check can display an error if a feed is private, absent or invalid. Valid updates use Sparkle's normal review and install UI. Checks expose network metadata to GitHub or the chosen host and its CDN. No clipboard or draft content is sent.
 - The public key gate checks encoding and length. Sparkle verifies the actual signatures. Feed and release notes must be signed, the feed must identify this bundle, and the archive must verify before extraction. Signed-feed failures do not expire. This setting also disables Sparkle's key-rotation fallback. Losing the signing key can require manually distributing and reinstalling a new trusted build. See [Sparkle's security settings](https://sparkle-project.org/documentation/customization/).
 
-## Before enabling distribution
+### Before enabling Sparkle distribution
 
 1. Choose hosting for the HTTPS appcast, signed notes and archives. The simplest option is a public download host separate from private source control. Anyone with access to that host can obtain the binaries. [Private GitHub assets require authentication](https://docs.github.com/en/rest/releases/assets#get-a-release-asset). For restricted distribution, design a separate authenticated delivery service with revocable user access. This client does not support authenticated feeds. Never ship a repository token or a signing secret.
 2. Arrange a protected Sparkle Ed25519 signing key and a tested backup outside the repository and hosting service. Only the authorized distribution mode adds the base64 public key as `SUPublicEDKey` and HTTPS address as `SUFeedURL` before signing. Keep `com.yepher.SkydiveTalk` stable and increment the numeric `CFBundleVersion` for every release. Use `CFBundleShortVersionString` for the display version.
