@@ -11,9 +11,11 @@ protocol Clipboard {
 }
 
 struct MacClipboard: Clipboard {
+    let board: NSPasteboard
+
     var access: ClipboardAccess {
         if #available(macOS 15.4, *) {
-            switch NSPasteboard.general.accessBehavior {
+            switch board.accessBehavior {
             case .alwaysDeny: return .denied
             case .ask: return .ask
             case .default, .alwaysAllow: return .available
@@ -23,11 +25,17 @@ struct MacClipboard: Clipboard {
         return .available
     }
 
-    var changeCount: Int { NSPasteboard.general.changeCount }
+    var changeCount: Int { board.changeCount }
+
+    @discardableResult
+    func copy(_ text: String) -> Bool {
+        board.prepareForNewContents(with: .currentHostOnly)
+        return board.setString(text, forType: .string)
+    }
 
     func plainText() -> String? {
         // Never let AppKit concatenate unrelated items into a valid envelope.
-        guard let items = NSPasteboard.general.pasteboardItems, items.count == 1,
+        guard let items = board.pasteboardItems, items.count == 1,
               let item = items.first, item.types.contains(.string),
               !item.types.contains(NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
         else { return nil }

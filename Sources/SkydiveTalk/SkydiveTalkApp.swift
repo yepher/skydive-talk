@@ -3,9 +3,16 @@ import SwiftUI
 @main
 struct SkydiveTalkApp: App {
     private let model: TalkModel
+    private let clipboard: MacClipboard
 
     init() {
-        let model = TalkModel(clipboard: MacClipboard(), output: MacAudio(), store: StarterStore())
+        let check = CommandLine.arguments.contains("--check-playback")
+        let clipboard = MacClipboard(board: check ? .withUniqueName() : .general)
+        self.clipboard = clipboard
+        let audio = MacAudio()
+        let probe = check ? PlaybackCheck(audio: audio) : nil
+        let store = StarterStore()
+        let model = TalkModel(clipboard: clipboard, output: probe ?? (audio as any AudioOutput), store: store)
         self.model = model
         model.checkForStarter()
         let timer = Timer(timeInterval: 0.35, repeats: true) { [weak model] _ in
@@ -13,11 +20,14 @@ struct SkydiveTalkApp: App {
         }
         timer.tolerance = 0.05
         RunLoop.main.add(timer, forMode: .common)
+        if let probe {
+            Task { await probe.run(model: model, clipboard: clipboard, store: store) }
+        }
     }
 
     var body: some Scene {
         Window("Skydive Talk", id: "controls") {
-            Controls(model: model)
+            Controls(model: model, clipboard: clipboard)
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)

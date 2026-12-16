@@ -41,6 +41,7 @@ struct StarterStore: ModelStore {
     }
 
     func download(progress: @escaping ProgressHandler) async throws -> any KokoroVoice {
+        try Self.validateCache(cache)
         // The only network operation in the app. No request text, URLs from
         // the clipboard, or user identifiers are arguments to the downloader.
         _ = try await KokoroResourceProvider.huggingFace(cacheDirectory: cache) {
@@ -51,11 +52,28 @@ struct StarterStore: ModelStore {
     }
 
     private func loadVerified(_ root: URL) async throws -> HeartVoice {
+        try Self.validateCache(cache)
         try Self.verify(root)
         let resources = KokoroResourceProvider.directory(
             root, compiledModelsDirectory: cache.appending(path: "compiled-v2")
         )
         return HeartVoice(sdk: try await KokoroTTS.load(resources: resources))
+    }
+
+    /// Keep both the download destination and the SDK's writable compilation
+    /// cache out of app bundles, including when the cache is redirected.
+    static func validateCache(_ url: URL) throws {
+        guard url.isFileURL else { throw CocoaError(.fileWriteNoPermission) }
+        // Foundation can leave a path unresolved when its last component does
+        // not exist yet. Check each ancestor as well as the final destination.
+        var directory = url.appending(path: "compiled-v2").absoluteURL.standardized
+        while directory.pathComponents.count > 1 {
+            let resolved = directory.resolvingSymlinksInPath()
+            guard directory.pathExtension.lowercased() != "app",
+                  !resolved.pathComponents.contains(where: { $0.lowercased().hasSuffix(".app") })
+            else { throw CocoaError(.fileWriteNoPermission) }
+            directory.deleteLastPathComponent()
+        }
     }
 
     struct Manifest: Decodable {

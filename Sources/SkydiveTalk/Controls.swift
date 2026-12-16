@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Controls: View {
     @Bindable var model: TalkModel
+    let clipboard: MacClipboard
     @State private var confirmDownload = false
     @State private var includeVoice = false
 
@@ -93,9 +94,7 @@ struct Controls: View {
                         .font(.callout).foregroundStyle(.secondary)
                     Spacer()
                     Button("Copy example", systemImage: "doc.on.doc") {
-                        let board = NSPasteboard.general
-                        board.prepareForNewContents(with: .currentHostOnly)
-                        board.setString(example, forType: .string)
+                        clipboard.copy(example)
                     }
                     .help("Replace the clipboard with this marked request")
                 }

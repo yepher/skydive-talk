@@ -76,10 +76,16 @@ swift build -c release
 swift test
 ```
 
-The normal tests use synthetic pasteboards, mock speech, fake downloads and temporary files. No real clipboard, network, speakers or starter model are needed. The opt-in integration test verifies a local starter directory, synthesizes synthetic text in memory and checks sample rate, duration, non-silence, finite samples and PCM conversion. It writes compiled models under TestCompiled alongside the supplied directory. It does not download anything.
+The normal tests use synthetic pasteboards, mock speech, fake downloads and temporary files. No real clipboard, network, speakers or starter model are needed. The opt-in integration test verifies a local starter directory, synthesizes synthetic text in memory and checks sample rate, duration, non-silence, finite samples and PCM conversion. It compiles models in a unique temporary directory that it removes afterward, even if the supplied model is inside a signed app. It does not download anything.
 
 ```sh
 SKYDIVE_TEST_STARTER="$PWD/.build/KokoroStarter" swift test --filter offlineKokoroSynthesis
 ```
+
+### Verify a signed app with an embedded starter
+
+After `Packaging/build-app.sh --with-starter`, run `Packaging/check-app.sh` for a silent check. It verifies the signature, runs the tests against the embedded model, verifies again and compares SHA-256 lists for all app files.
+
+Run `Packaging/check-app.sh --play` to also launch the packaged app and **play one short sentence through the current audio output**. This diagnostic uses a temporary, uniquely named pasteboard in place of the general clipboard. It supplies ordinary synthetic text, then a marked af_heart request via the real polling timer. It checks for non-silent samples, waits for the audio player's playback completion callback and checks the normal runtime compilation directory at `~/Library/Caches/SkydiveTalk/Kokoro-starter-v2/compiled-v2/`. It releases the private pasteboard and exits. The script then repeats the signature and file comparison. This exercises the local playback path without testing the general pasteboard permission prompt or measuring speaker volume.
 
 See [source pins, changes and license evidence](Vendor/README.md). The SDK, converted model, upstream Kokoro-82M repository and phonemizer sources publish Apache 2.0 terms. The original stock voice listing has no separate license notice for af_heart. Model and voice payloads are excluded from Git.

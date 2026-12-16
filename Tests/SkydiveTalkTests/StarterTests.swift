@@ -16,7 +16,11 @@ import Testing
 func offlineKokoroSynthesis() async throws {
     let path = try #require(ProcessInfo.processInfo.environment["SKYDIVE_TEST_STARTER"])
     let root = URL(filePath: path, directoryHint: .isDirectory)
-    let cache = root.deletingLastPathComponent().appending(path: "TestCompiled")
+    // The input may be inside a signed, read-only .app. Never put test output
+    // relative to it, even when running against a loose starter directory.
+    let cache = FileManager.default.temporaryDirectory.appending(path: "SkydiveTests-\(UUID())")
+    try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: cache) }
     let store = StarterStore(cache: cache, bundled: root)
     let voice = try #require(try await store.loadLocal())
     let audio = try await voice.synthesize("Hello from Skydive Talk. This is an offline test.")
@@ -25,6 +29,36 @@ func offlineKokoroSynthesis() async throws {
     #expect(audio.samples.allSatisfy { $0.isFinite })
     #expect(audio.samples.contains { abs($0) > 0.01 })
     #expect(try audio.makePCMBuffer().frameLength == audio.samples.count)
+    let compiled = try FileManager.default.contentsOfDirectory(atPath: cache.appending(path: "compiled-v2").path)
+    #expect(compiled.contains { $0.hasSuffix(".mlmodelc") })
+}
+
+@Test func refuseAppBundleAsWritableCache() throws {
+    let protected = URL(filePath: "/Applications/Example.app/Contents/Resources/Cache")
+    #expect(throws: CocoaError.self) { try StarterStore.validateCache(protected) }
+    try StarterStore.validateCache(URL(filePath: "/tmp/SkydiveTalk/Cache"))
+}
+
+@Test func refuseCacheRedirectsEvenBeforeCompilation() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.appending(path: UUID().uuidString)
+    let resources = base.appending(path: "Fixture.app/Contents/Resources")
+    try fm.createDirectory(at: resources, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: base) }
+
+    let redirect = base.appending(path: "redirect")
+    try fm.createSymbolicLink(at: redirect, withDestinationURL: resources)
+    #expect(throws: CocoaError.self) { try StarterStore.validateCache(redirect) }
+    #expect(throws: CocoaError.self) { try StarterStore.validateCache(redirect.appending(path: "future")) }
+
+    let cache = base.appending(path: "cache")
+    try fm.createDirectory(at: cache, withIntermediateDirectories: true)
+    try fm.createSymbolicLink(at: cache.appending(path: "compiled-v2"), withDestinationURL: resources)
+    #expect(throws: CocoaError.self) { try StarterStore.validateCache(cache) }
+
+    // A safe compilation destination must not mask an unsafe download root.
+    try fm.createSymbolicLink(at: resources.appending(path: "compiled-v2"), withDestinationURL: base)
+    #expect(throws: CocoaError.self) { try StarterStore.validateCache(resources) }
 }
 
 @Test func missingOrCorruptStarterDoesNotLoad() async throws {
