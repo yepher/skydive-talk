@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 repo="yepher/skydive-talk"
-notary_profile="${SKYDIVE_NOTARY_PROFILE:-skydive-notary}"
+notary_profile="${SKYDIVE_NOTARY_PROFILE:-skydive-talk-notary}"
 account="skydive-talk"
 
 fail() { printf 'publish: %s\n' "$1" >&2; exit 1; }

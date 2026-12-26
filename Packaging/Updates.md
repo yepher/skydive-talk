@@ -19,7 +19,7 @@ Do not commit to `main` while it runs. If it stops partway, run it again with th
 One-time setup needs a Developer ID Application certificate, `gh` signed in, the `skydive-talk` Sparkle key in the Keychain, the cached Sparkle SDK and starter described below, and a notary profile.
 
 ```sh
-xcrun notarytool store-credentials skydive-notary --apple-id YOUR_APPLE_ID --team-id YOUR_TEAM_ID
+xcrun notarytool store-credentials skydive-talk-notary --apple-id YOUR_APPLE_ID --team-id YOUR_TEAM_ID
 ```
 
 `SKYDIVE_NOTARY_PROFILE` and `SKYDIVE_SIGN_IDENTITY` override the profile and certificate.
