@@ -26,7 +26,7 @@ Click the waveform in the macOS menu bar. Type or paste text into the field and 
 - Typing, pasting multiple lines and leaving the field do not submit a draft. Return sends the entire field. A successful submission clears it. Rejected input stays editable and a warning appears in the panel. Later synthesis errors can still skip an accepted request.
 - Each submission is limited to 16,384 UTF-8 bytes, with the same trimming and control character rules as the clipboard protocol. Double brackets (`[[` or `]]`) are reserved for markup. Malformed blocks are rejected.
 - Typing and submitting never require a clipboard read or write. Explicit Paste uses the normal macOS editor. Direct entry works while monitoring is paused or clipboard access is denied.
-- Both paths share one queue in order of acceptance. A copy is accepted when observed at a poll. A Return submission can arrive before an earlier unobserved copy. If you copy a marked request while monitoring and then explicitly submit it, both requests may play. Pause monitoring before copying a block you want to edit first.
+- All inputs share one queue in order of acceptance. A copy is accepted when observed at a poll. A Return submission can arrive before an earlier unobserved copy. If you copy a marked request while monitoring and then explicitly submit it, both requests may play. Pause monitoring before copying a block you want to edit first.
 
 ## Speak from the clipboard
 
@@ -38,7 +38,63 @@ Click the waveform in the macOS menu bar. Type or paste text into the field and 
 [[skydive]]Hello from Skydive Talk.[[/skydive]]
 ```
 
-The waveform menu and the main window provide **Pause monitoring** (⇧⌘P) and **Stop speech** (⌘.). Pause stops reading the clipboard. Already accepted speech continues. Resume discards the current clipboard value. Stop ends playback, cancels synthesis, empties the queue for both inputs and skips any copy already on the clipboard. It leaves monitoring enabled unless already paused. Switching engines also stops and clears work. Quit from the waveform menu to exit.
+The waveform menu and the main window provide **Pause monitoring** (⇧⌘P) and **Stop speech** (⌘.). Pause stops reading the clipboard. Already accepted speech continues. Resume discards the current clipboard value. Stop ends playback, cancels synthesis, empties the queue for every input and skips any copy already on the clipboard. It leaves monitoring enabled unless already paused. Switching engines also stops and clears work. Quit from the waveform menu to exit.
+
+## Speak from another program
+
+In the main window, turn on **Allow requests from apps on this Mac**. It is off by default and the choice is remembered. The app then accepts HTTP requests at `http://127.0.0.1:7333`.
+
+```sh
+curl --data-binary 'Hello from Skydive Talk.' http://127.0.0.1:7333/speak
+curl --data-binary '[[skydive voice="Samantha"]]Hello.[[/skydive]]' http://127.0.0.1:7333/speak
+curl http://127.0.0.1:7333/status
+curl -X POST http://127.0.0.1:7333/stop
+```
+
+| Request | Effect |
+| --- | --- |
+| `POST /speak` | Queue the UTF-8 body, up to 16,384 bytes. Plain text and marked blocks follow the same rules as the menu bar field. The Content-Type is ignored. |
+| `GET /status` | Report playback without changing it. |
+| `GET /voices` | List voices in `voices`, each with its `engine`. Kokoro’s voice appears once the starter is ready. |
+| `GET /requests/ID` | Report a request’s `state`: `pending`, `finished`, `stopped` or `failed`. `ID` is the `request` value returned by `/speak`. The app remembers the last 256 results, without their text, until it quits. |
+| `POST /stop` | Same as **Stop speech**. Clears requests from every input. |
+
+Every reply is JSON, such as `{"activity":"speaking","engine":"macos","model":"macOS","ok":true,"queued":0}`, plus the current `voice`. `activity` is `idle`, `generating` or `speaking`. `queued` counts segments waiting behind the current one. A refusal has `"ok":false` and an `error` message.
+
+| Status | Meaning |
+| --- | --- |
+| 202 | Accepted into the queue. Later synthesis errors can still skip it. |
+| 400, 413 | The text or request is invalid or too long. Change it before retrying. |
+| 409 | The voice or engine is unavailable, or the queue is full. The `error` says which. |
+| 403 | The request came from a web page or used a different host name. |
+
+- The listener binds only to the IPv4 loopback address. Other computers cannot connect. Requests with browser `Origin` or `Sec-Fetch-Site` headers, or an unexpected `Host`, are refused so a web page cannot make the app speak.
+- There is no password. Like the clipboard, any program running on this Mac can use it, including those of other logged-in users. Requests cannot change the engine or start a download.
+- Requests work while monitoring is paused or clipboard access is denied. Request text is not logged or saved.
+- Each connection carries one request and closes after at most five seconds. Chunked bodies are not supported. If port 7333 is in use, the main window shows a warning.
+
+## Use the skydive command
+
+The app contains a command modeled on macOS `say`. Turn on **Allow requests from apps on this Mac**, then link the command into a directory on your `PATH`. With the app in Applications, run this once.
+
+```sh
+sudo ln -s "/Applications/Skydive Talk.app/Contents/Helpers/skydive" /usr/local/bin/skydive
+```
+
+```sh
+skydive "Build finished"
+skydive -v Samantha "Hello"
+git log -1 --format=%s | skydive
+skydive -f notes.txt
+skydive --voices
+skydive --status
+skydive --stop
+```
+
+- It waits until its own text has been spoken and exits 0. If speech is stopped or fails it exits 1. Incorrect options exit 64. `--no-wait` returns once the text is queued. Ctrl-C stops waiting, not the speech.
+- `--voices` shows the model in use and lists every voice, with `*` beside the current one. `-v '?'` does the same. `-v` takes a name in any case or an identifier, for the current model only.
+- Speaking or listing voices opens the app in the background if needed. It starts with macOS speech, as on any launch. The command never turns on local requests, changes the model or falls back to `say`.
+- The 16 KiB and queue limits apply. Split longer files.
 
 ## Exact clipboard protocol
 
@@ -68,14 +124,14 @@ Omit the voice to use the selected voice at arrival. A voice applies only to the
 ## Delivery and playback
 
 - Monitoring starts by recording the general pasteboard change count, without reading its contents. Every approximately 350 ms the app checks for a different count. Each observed generation is considered once, including two separate copies of the same text. A value that changes during a read is discarded. The next poll can observe the newer value.
-- **Clipboard delivery is best effort.** The pasteboard holds only the current value. If a sender writes A, B and C between polls, the app may see only C. If C is unmarked, none are spoken. Permission prompts, sleep and system scheduling can extend this window. There is no acknowledgment, retained history, resend, deduplication by text or guarantee of delivery. Prefer a single complete block for a long answer. If sending several blocks, wait for each to appear in playback or the queue before copying the next. Guaranteed delivery needs a different transport with acknowledgments.
+- **Clipboard delivery is best effort.** The pasteboard holds only the current value. If a sender writes A, B and C between polls, the app may see only C. If C is unmarked, none are spoken. Permission prompts, sleep and system scheduling can extend this window. There is no acknowledgment, retained history, resend, deduplication by text or guarantee of delivery. Prefer a single complete block for a long answer. If sending several blocks, wait for each to appear in playback or the queue before copying the next. For acknowledged requests, [use the local HTTP interface](#speak-from-another-program).
 - The app splits accepted blocks in order at sentence boundaries, then prefers clauses or whitespace around a 160-character limit. A longer uninterrupted token is cut at 160 Swift characters. New blocks join the tail, even during playback. Send only new text in each envelope. Recopying a growing response repeats its earlier text.
 - The queue accepts at most **128 segments and 32 KiB of text** including the playing segment. Admission counts the whole incoming trimmed body. If either bound would be exceeded, the entire new request is rejected with a warning. Earlier requests stay in order. Split the block or wait, then retry. Malformed or oversized clipboard envelopes are ignored silently.
 - Each segment starts as soon as it is ready. Kokoro renders at most one additional segment ahead of playback. Brief gaps are possible. Core ML may finish a running prediction after Stop. Cancelled results and stale playback callbacks cannot restart or advance speech. On a synthesis or playback-start error, the rest of that request is skipped and the next request can proceed.
 
 ## Kokoro setup and limits
 
-Select **Kokoro 82M** after the app reports that the starter is ready. If absent, click **Download · 218 MB** and confirm. In the default app the only network operation is the user-initiated download or repair of pinned assets from Hugging Face and its download hosts. It sends no clipboard content. No cloud voice backend, credentials, voice cloning, microphone access or background model update is used. A cancelled transfer can leave partial files for a later retry. The app never downloads in response to a copy.
+Select **Kokoro 82M** after the app reports that the starter is ready. If absent, click **Download · 218 MB** and confirm. In the default app the only outgoing network operation is the user-initiated download or repair of pinned assets from Hugging Face and its download hosts. It sends no clipboard content. No cloud voice backend, credentials, voice cloning, microphone access or background model update is used. A cancelled transfer can leave partial files for a later retry. The app never downloads in response to a copy.
 
 The starter contains 27 files totaling 218,081,866 bytes (about 208 MiB), including the US English **Heart** voice. The app verifies the SHA-256 of the hosted manifest and checks the lengths and hashes of the files before loading. It uses `~/Library/Caches/SkydiveTalk/Kokoro-starter-v2/` for downloaded files and compiled models. Cache eviction can require a new download. An optional bundled copy is used if the cache has no runtime manifest. To package an existing pinned starter folder offline, put its 27 files under `.build/KokoroStarter/` with their manifest-relative paths, then run `Packaging/build-app.sh --with-starter`. The script verifies and copies only those files. The regular build contains no starter model.
 
@@ -93,7 +149,7 @@ swift build -c release
 swift test
 ```
 
-The normal tests use synthetic inputs, mock speech, fake downloads and temporary files. The AppKit editor test inserts text, pastes from a unique private pasteboard and sends the Return command. An offscreen SwiftUI panel checks focus, selection, draft retention and keyboard interaction across the fade. Tests also cover accessibility settings, mixed arrivals, voice metadata, queue pressure, permission denial and late results after Stop. No general clipboard, network, speakers or starter model are needed. The opt-in integration test verifies a local starter directory, synthesizes synthetic text in memory and checks sample rate, duration, non-silence, finite samples and PCM conversion. It compiles models in a unique temporary directory that it removes afterward, even if the supplied model is inside a signed app. It does not download anything.
+The normal tests use synthetic inputs, mock speech, fake downloads and temporary files. The AppKit editor test inserts text, pastes from a unique private pasteboard and sends the Return command. An offscreen SwiftUI panel checks focus, selection, draft retention and keyboard interaction across the fade. Tests also cover accessibility settings, mixed arrivals, voice metadata, queue pressure, permission denial and late results after Stop. The local request tests use a temporary loopback port. No general clipboard, external network, speakers or starter model are needed. The opt-in integration test verifies a local starter directory, synthesizes synthetic text in memory and checks sample rate, duration, non-silence, finite samples and PCM conversion. It compiles models in a unique temporary directory that it removes afterward, even if the supplied model is inside a signed app. It does not download anything.
 
 ```sh
 SKYDIVE_TEST_STARTER="$PWD/.build/KokoroStarter" swift test --filter offlineKokoroSynthesis

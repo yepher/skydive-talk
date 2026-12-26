@@ -147,7 +147,8 @@ def package(src, args):
     run("swift", "test", "--disable-automatic-resolution", "--scratch-path", ".build/checks",
         "-Xswiftc", "-DSKYDIVE_SPARKLE", "-Xswiftc", f"-F{frameworks}",
         "-Xlinker", f"-F{frameworks}", "-Xlinker", "-rpath", "-Xlinker", frameworks, cwd=src)
-    run("lipo", app / "Contents/MacOS/SkydiveTalk", "-verify_arch", "arm64")
+    for binary in ("MacOS/SkydiveTalk", "Helpers/skydive"):
+        run("lipo", app / "Contents" / binary, "-verify_arch", "arm64")
     run("codesign", "--verify", "--deep", "--strict", app)
     meta = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     for key in ("CFBundleIdentifier", "CFBundleVersion", "CFBundleShortVersionString",
@@ -190,8 +191,10 @@ def sign_and_notarize(app, meta, args, work):
     framework = app / "Contents/Frameworks/Sparkle.framework"
     code = framework / "Versions/B"
     for target in (code / "XPCServices/Installer.xpc", code / "XPCServices/Downloader.xpc",
-                   code / "Autoupdate", code / "Updater.app", framework, app):
-        preserve = ["--preserve-metadata=entitlements"] if target.name == "Downloader.xpc" else []
+                   code / "Autoupdate", code / "Updater.app", framework,
+                   app / "Contents/Helpers/skydive", app):
+        keep = {"Downloader.xpc": "entitlements", "skydive": "identifier"}.get(target.name)
+        preserve = [f"--preserve-metadata={keep}"] if keep else []
         run("codesign", "--force", "--sign", args.developer_id, "--options", "runtime",
             "--timestamp", *preserve, target)
     run("codesign", "--verify", "--deep", "--strict", app)

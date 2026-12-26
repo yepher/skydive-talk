@@ -10,6 +10,18 @@ Skydive Talk reads text aloud on your Mac using an installed Apple voice or loca
 [[skydive]]Hello from Skydive Talk.[[/skydive]]
 ```
 
+**Local requests** — Turn on **Allow requests from apps on this Mac**, then send text from a script or coding agent.
+
+```sh
+curl --data-binary 'Hello from Skydive Talk.' http://127.0.0.1:7333/speak
+```
+
+**Terminal** — With local requests on, the bundled `skydive` command works like `say`. [Add it to your PATH](Docs/Guide.md#use-the-skydive-command) once.
+
+```sh
+skydive "Build finished"
+```
+
 **Pause monitoring** pauses clipboard reads. **Stop speech** clears playback and the queue. Open **Help → How to Use Skydive Talk** for voice options and examples.
 
 <img src="Docs/SkydiveTalk.png" alt="Skydive Talk with clipboard monitoring on, macOS voice Samantha selected, and a marked speech example" width="530">

@@ -4,6 +4,7 @@ import SwiftUI
 struct SkydiveTalkApp: App {
     private let model: TalkModel
     private let clipboard: MacClipboard
+    private let server: LocalServer
     private let draft = SpeechDraft()
     #if SKYDIVE_SPARKLE
     private let updates: AppUpdates
@@ -21,6 +22,8 @@ struct SkydiveTalkApp: App {
         let store = StarterStore()
         let model = TalkModel(clipboard: clipboard, output: probe ?? (audio as any AudioOutput), store: store)
         self.model = model
+        server = LocalServer(model: model)
+        if !check { server.startIfEnabled() }
         model.checkForStarter()
         let timer = Timer(timeInterval: 0.35, repeats: true) { [weak model] _ in
             MainActor.assumeIsolated { model?.poll() }
@@ -34,7 +37,7 @@ struct SkydiveTalkApp: App {
 
     var body: some Scene {
         Window("Skydive Talk", id: "controls") {
-            Controls(model: model, clipboard: clipboard)
+            Controls(model: model, clipboard: clipboard, server: server)
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)

@@ -36,9 +36,10 @@ swift build "$@"
 products=$(swift build "$@" --show-bin-path)
 app="$stage/Skydive Talk.app"
 resources="$app/Contents/Resources"
-mkdir -p "$app/Contents/MacOS" "$resources/Licenses" "$stage/App.iconset"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$resources/Licenses" "$stage/App.iconset"
 cp Packaging/Info.plist "$app/Contents/"
 cp "$products/SkydiveTalk" "$app/Contents/MacOS/"
+cp "$products/skydive" "$app/Contents/Helpers/"
 for target in SkydiveTalk KokoroTTS MisakiSwift; do
     cp -R "$products/SkydiveTalk_$target.bundle" "$resources/"
 done
@@ -68,6 +69,7 @@ if [ "$starter" = yes ]; then
     # cache can also contain compiled models and partial downloads.
     swift Packaging/BundleStarter.swift "$resources/KokoroStarter"
 fi
+codesign --force --sign - --timestamp=none --identifier com.yepher.SkydiveTalk.cli "$app/Contents/Helpers/skydive"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict "$app"
 if [ -e "$output/Skydive Talk.app" ]; then

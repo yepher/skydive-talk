@@ -42,7 +42,7 @@ struct StarterStore: ModelStore {
 
     func download(progress: @escaping ProgressHandler) async throws -> any KokoroVoice {
         try Self.validateCache(cache)
-        // The only network operation in the app. No request text, URLs from
+        // The only outgoing network operation in the app. No request text, URLs from
         // the clipboard, or user identifiers are arguments to the downloader.
         _ = try await KokoroResourceProvider.huggingFace(cacheDirectory: cache) {
             progress($0.fraction)

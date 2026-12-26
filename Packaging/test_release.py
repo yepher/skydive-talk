@@ -144,7 +144,7 @@ class ReleaseTests(unittest.TestCase):
         out = r.prepare(r.options([*SETTINGS, "--first-release"]))
         signed = [Path(cmd[-1]).name for cmd in self.commands if cmd[:2] == ("codesign", "--force")]
         self.assertEqual(signed, ["Installer.xpc", "Downloader.xpc", "Autoupdate", "Updater.app",
-                                  "Sparkle.framework", r.APP])
+                                  "Sparkle.framework", "skydive", r.APP])
         sign_steps = [cmd for cmd in self.commands if cmd[0] == "sign_update"]
         self.assertEqual(len(sign_steps), 4)
         self.assertEqual([("--verify" in cmd) for cmd in sign_steps], [False, True, False, True])

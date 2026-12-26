@@ -3,6 +3,7 @@ import SwiftUI
 struct Controls: View {
     @Bindable var model: TalkModel
     let clipboard: MacClipboard
+    let server: LocalServer
     @State private var confirmDownload = false
     @State private var includeVoice = false
 
@@ -17,7 +18,7 @@ struct Controls: View {
                 AppMark().frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Skydive Talk").font(.system(size: 24, weight: .bold, design: .rounded))
-                    Text("Only marked clipboard text is spoken.").foregroundStyle(.secondary)
+                    Text(server.isOn ? "Speaks marked clipboard text and local requests." : "Only marked clipboard text is spoken.").foregroundStyle(.secondary)
                 }
                 Spacer()
                 Label("On device", systemImage: "lock.fill")
@@ -52,6 +53,21 @@ struct Controls: View {
                             .monospacedDigit().foregroundStyle(.secondary)
                     }
                 }.controlSize(.large)
+                Divider()
+                Toggle(isOn: Binding(get: { server.isOn }, set: server.setEnabled)) {
+                    Text("Allow requests from apps on this Mac")
+                }
+                .toggleStyle(.checkbox)
+                switch server.state {
+                case .off, .starting:
+                    EmptyView()
+                case .listening(let port):
+                    Text(verbatim: "Listening at http://127.0.0.1:\(port)")
+                        .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                case .failed(let reason):
+                    Label(reason, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(16)
             .background(.background, in: RoundedRectangle(cornerRadius: 14))

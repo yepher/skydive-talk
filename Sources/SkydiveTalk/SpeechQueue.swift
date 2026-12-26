@@ -21,6 +21,8 @@ final class SpeechQueue {
         let voice: Voice
     }
 
+    enum Outcome: String { case pending, finished, stopped, failed }
+
     static let capacity = 128
     static let byteLimit = 32_768
     private let output: any AudioOutput
@@ -29,11 +31,25 @@ final class SpeechQueue {
     @ObservationIgnored private var inference: Task<Void, Never>?
     @ObservationIgnored private var prepared: KokoroAudio?
     var warning: String?
+    /// Identifiers and results only, never text, so callers can await a request.
+    private(set) var lastRequest: UUID?
+    @ObservationIgnored private var outcomes: [(id: UUID, outcome: Outcome)] = []
 
     var count: Int { pending.count }
     var activity: Activity { playing != nil ? .playing : pending.isEmpty ? .idle : .synthesizing }
 
     init(output: any AudioOutput) { self.output = output }
+
+    func outcome(of id: UUID) -> Outcome? {
+        if pending.contains(where: { $0.requestID == id }) { return .pending }
+        return outcomes.last { $0.id == id }?.outcome
+    }
+
+    private func record(_ outcome: Outcome, _ id: UUID) {
+        guard !outcomes.contains(where: { $0.id == id }) else { return }
+        outcomes.append((id, outcome))
+        if outcomes.count > 256 { outcomes.removeFirst() }
+    }
 
     static func segments(_ text: String) -> [String] {
         let limit = 160
@@ -62,6 +78,7 @@ final class SpeechQueue {
         }
         let requestID = UUID()
         pending.append(contentsOf: parts.map { Segment(requestID: requestID, text: $0, voice: voice) })
+        lastRequest = requestID
         advance()
         // A synchronous playback error can already have removed this request.
         return pending.contains { $0.requestID == requestID }
@@ -69,6 +86,7 @@ final class SpeechQueue {
 
     func stop() {
         playing = nil
+        pending.forEach { record(.stopped, $0.requestID) }
         pending.removeAll()
         inference?.cancel()
         inference = nil
@@ -81,7 +99,8 @@ final class SpeechQueue {
             let finished: PlaybackCompletion = { [weak self, id = head.id] in
                 guard let self, self.playing == id else { return }
                 self.playing = nil
-                self.pending.removeFirst()
+                let done = self.pending.removeFirst().requestID
+                if !self.pending.contains(where: { $0.requestID == done }) { self.record(.finished, done) }
                 self.advance()
             }
             do {
@@ -126,6 +145,7 @@ final class SpeechQueue {
     }
 
     private func skipRemainder(of segment: Segment) {
+        record(.failed, segment.requestID)
         pending.removeAll { $0.requestID == segment.requestID && $0.id != playing }
         warning = "Speech failed. Skipped the rest of that request. Try shorter text or a different voice."
     }

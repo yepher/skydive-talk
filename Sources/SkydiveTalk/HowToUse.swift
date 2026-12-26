@@ -17,6 +17,7 @@ struct HowToUse: View {
     static let clipboardExample = SpeechRequest.example()
     static let appleExample = SpeechRequest.example(voice: "Samantha")
     static let heartExample = SpeechRequest.example(voice: "af_heart")
+    static let localExample = "curl --data-binary '\(SpeechRequest.exampleText)' http://127.0.0.1:\(LocalServer.defaultPort)/speak"
 
     var body: some View {
         ScrollView {
@@ -54,9 +55,15 @@ struct HowToUse: View {
                     Text("These blocks work in either input. Keep the spelling, single space and straight quotes exactly as shown. Only voice is supported. It applies to one request and cannot switch engines. An unavailable voice produces a warning.")
                 }
                 Divider()
+                section("Speak from another program", symbol: "terminal") {
+                    Text("In the main window, turn on **Allow requests from apps on this Mac**. It is off by default. Then a script or coding agent can send plain text or a marked block without using the clipboard.")
+                    example(Self.localExample)
+                    Text("Each reply says whether the text was accepted. **GET /status** reports playback and **POST /stop** clears the queue. The bundled **skydive** command wraps this for Terminal. The project guide explains how to install it. Any program on this Mac can use it. Other computers and web pages cannot. It works while clipboard monitoring is paused.")
+                }
+                Divider()
                 section("Pause, stop and queue", symbol: "text.line.first.and.arrowtriangle.forward") {
                     Text("**Pause monitoring** (⇧⌘P) stops clipboard reads. Queued speech continues and the menu field still works. Resume skips the current clipboard value.")
-                    Text("**Stop speech** (⌘.) stops playback, cancels pending speech from both inputs and skips any current copy. Switching engines also clears the queue.")
+                    Text("**Stop speech** (⌘.) stops playback, cancels pending speech from every input and skips any current copy. Switching engines also clears the queue.")
                     Text("Requests play in the order accepted, in segments up to 160 characters. The shared queue holds 128 segments or 32 KiB, whichever comes first. If full, wait or split the new request and try again.")
                     Text("Each input allows 16 KiB of UTF-8 text including markup. Double brackets are reserved. Avoid empty, nested or combined blocks. Malformed clipboard items are skipped silently. A rejected menu submission stays editable.")
                     Text("Only the latest copy is available at each poll, about every 350 ms. Rapid copies can be missed. Wait until one request is queued before copying the next.")
