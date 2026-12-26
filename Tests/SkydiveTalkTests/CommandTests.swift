@@ -1,6 +1,6 @@
 import LocalAPI
 import Testing
-@testable import skydive
+@testable import sdtalk
 
 private func options(_ arguments: String...) throws -> Options { try Options(arguments) }
 

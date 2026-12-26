@@ -73,22 +73,22 @@ Every reply is JSON, such as `{"activity":"speaking","engine":"macos","model":"m
 - Requests work while monitoring is paused or clipboard access is denied. Request text is not logged or saved.
 - Each connection carries one request and closes after at most five seconds. Chunked bodies are not supported. If port 7333 is in use, the main window shows a warning.
 
-## Use the skydive command
+## Use the sdtalk command
 
 The app contains a command modeled on macOS `say`. Turn on **Allow requests from apps on this Mac**, then link the command into a directory on your `PATH`. With the app in Applications, run this once.
 
 ```sh
-sudo ln -s "/Applications/Skydive Talk.app/Contents/Helpers/skydive" /usr/local/bin/skydive
+sudo ln -s "/Applications/Skydive Talk.app/Contents/Helpers/sdtalk" /usr/local/bin/sdtalk
 ```
 
 ```sh
-skydive "Build finished"
-skydive -v Samantha "Hello"
-git log -1 --format=%s | skydive
-skydive -f notes.txt
-skydive --voices
-skydive --status
-skydive --stop
+sdtalk "Build finished"
+sdtalk -v Samantha "Hello"
+git log -1 --format=%s | sdtalk
+sdtalk -f notes.txt
+sdtalk --voices
+sdtalk --status
+sdtalk --stop
 ```
 
 - It waits until its own text has been spoken and exits 0. If speech is stopped or fails it exits 1. Incorrect options exit 64. `--no-wait` returns once the text is queued. Ctrl-C stops waiting, not the speech.
@@ -102,7 +102,7 @@ skydive --stop
 2. Choose **Help → Claude Skill** and click **Save for Claude Code**. This writes `~/.claude/skills/skydive-talk/SKILL.md`. If a different version is there, the app asks before replacing it. **Save As…** saves a copy elsewhere, such as a project's `.claude/skills/skydive-talk/` folder.
 3. Start a new Claude Code session and ask it to tell you something out loud.
 
-The skill explains the `skydive` command, asks Claude to speak only when you want it to, and tells it to keep private details out of speech. It works with or without the command on your `PATH` if the app is in Applications. Claude Code may ask permission to run the command.
+The skill explains the `sdtalk` command, asks Claude to speak only when you want it to, and tells it to keep private details out of speech. It works with or without the command on your `PATH` if the app is in Applications. Claude Code may ask permission to run the command.
 
 ## Exact clipboard protocol
 

@@ -5,25 +5,25 @@ description: Speak to the user out loud on their Mac with Skydive Talk. Use when
 
 # Talk to the user with Skydive Talk
 
-Skydive Talk is a Mac app that reads text aloud on the device. Send it text with its `skydive` command. This works only when your shell runs on the user's own Mac.
+Skydive Talk is a Mac app that reads text aloud on the device. Send it text with its `sdtalk` command. This works only when your shell runs on the user's own Mac.
 
 ## Speak
 
 Pass the text on standard input with a quoted heredoc, so the shell cannot expand anything in it.
 
 ```sh
-skydive --no-wait <<'SPEECH'
+sdtalk --no-wait <<'SPEECH'
 The tests pass. I need your decision on the database change.
 SPEECH
 ```
 
-If `skydive` is not found, use its full path in the same way:
-`"/Applications/Skydive Talk.app/Contents/Helpers/skydive"`
+If `sdtalk` is not found, use its full path in the same way:
+`"/Applications/Skydive Talk.app/Contents/Helpers/sdtalk"`
 
 - `--no-wait` returns once the text is queued. Leave it out to wait until the speech ends. Exit status 0 then means it finished playing.
-- `skydive --status` shows the model, voice and playback state.
-- `skydive --voices` lists voices. Add `-v NAME` only if the user asks for a particular voice.
-- `skydive --stop` silences speech and clears the whole queue, including text from other programs. Use it only when the user asks for quiet.
+- `sdtalk --status` shows the model, voice and playback state.
+- `sdtalk --voices` lists voices. Add `-v NAME` only if the user asks for a particular voice.
+- `sdtalk --stop` silences speech and clears the whole queue, including text from other programs. Use it only when the user asks for quiet.
 
 ## What to say
 

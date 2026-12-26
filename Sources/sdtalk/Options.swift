@@ -17,8 +17,8 @@ struct Options: Equatable {
     static let usage = """
         Speak text with Skydive Talk.
 
-        Usage: skydive [-v voice] [--no-wait] [-f file | text ...]
-               skydive --voices | --status | --stop
+        Usage: sdtalk [-v voice] [--no-wait] [-f file | text ...]
+               sdtalk --voices | --status | --stop
 
           -v, --voice NAME       Use a voice name or identifier for this text
           -f, --input-file FILE  Read text from a file, or - for standard input
@@ -56,7 +56,7 @@ struct Options: Equatable {
             case "--status" where !long: actions.append(.status)
             case "--stop" where !long: actions.append(.stop)
             case "-h" where !long, "--help" where !long: actions.append(.help)
-            default: throw Failure(message: "Unknown option \(next). Try skydive --help.", code: 64)
+            default: throw Failure(message: "Unknown option \(next). Try sdtalk --help.", code: 64)
             }
         }
         words = Array(rest)
@@ -92,7 +92,7 @@ func resolve(_ name: String, in reply: LocalReply) throws(Failure) -> LocalVoice
     if !matches.isEmpty {
         throw Failure(message: "\(name) belongs to the other speech engine. Skydive Talk is using \(reply.model). Change it in the app first.")
     }
-    throw Failure(message: "No voice named \(name). Run skydive --voices to see the choices.")
+    throw Failure(message: "No voice named \(name). Run sdtalk --voices to see the choices.")
 }
 
 func describe(_ reply: LocalReply) -> String {

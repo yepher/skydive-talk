@@ -16,9 +16,9 @@ let package = Package(
                 path: "Vendor/Kokoro/KokoroTTS", resources: [.process("Resources")],
                 swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "LocalAPI"),
-        .executableTarget(name: "skydive", dependencies: ["LocalAPI"]),
+        .executableTarget(name: "sdtalk", dependencies: ["LocalAPI"]),
         .executableTarget(name: "SkydiveTalk", dependencies: ["KokoroTTS", "LocalAPI"],
                           resources: [.copy("HostedManifest.json"), .copy("ClaudeSkill.md")]),
-        .testTarget(name: "SkydiveTalkTests", dependencies: ["SkydiveTalk", "skydive", "LocalAPI"])
+        .testTarget(name: "SkydiveTalkTests", dependencies: ["SkydiveTalk", "sdtalk", "LocalAPI"])
     ]
 )

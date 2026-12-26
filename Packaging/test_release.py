@@ -308,7 +308,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual([c for c in self.commands if "--sign" in c],
                          [("codesign", "--force", "--sign", IDENTITY, "--options", "runtime",
                            "--timestamp", "--preserve-metadata=identifier",
-                           str(self.app / "Contents/Helpers/skydive")),
+                           str(self.app / "Contents/Helpers/sdtalk")),
                           ("codesign", "--force", "--sign", IDENTITY, "--options", "runtime",
                            "--timestamp", str(self.app))])
         apple = [c for c in self.commands if c[0] in ("xcrun", "spctl")]
@@ -507,7 +507,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(self.signed_plist["SURequireSignedFeed"])
         self.assertEqual([Path(c[-1]).name for c in self.commands if "--sign" in c],
                          ["Installer.xpc", "Downloader.xpc", "Autoupdate", "Updater.app",
-                          "Sparkle.framework", "skydive", r.APP])
+                          "Sparkle.framework", "sdtalk", r.APP])
         archive = "SkydiveTalk-0.2.0-2-arm64-heart.zip"
         self.assertEqual({p.name for p in out.iterdir()}, {"appcast.xml", archive, "SHA256SUMS"})
         xml = out / "appcast.xml"
@@ -542,7 +542,7 @@ class ReleaseTests(unittest.TestCase):
         out = self.complete(r.options([*SETTINGS, "--first-release"]))
         signed = [Path(cmd[-1]).name for cmd in self.commands if cmd[:2] == ("codesign", "--force")]
         self.assertEqual(signed, ["Installer.xpc", "Downloader.xpc", "Autoupdate", "Updater.app",
-                                  "Sparkle.framework", "skydive", r.APP])
+                                  "Sparkle.framework", "sdtalk", r.APP])
         sign_steps = [cmd for cmd in self.commands if cmd[0] == "sign_update"]
         self.assertEqual(len(sign_steps), 4)
         self.assertEqual([("--verify" in cmd) for cmd in sign_steps], [False, True, False, True])

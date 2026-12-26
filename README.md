@@ -16,10 +16,10 @@ Skydive Talk reads text aloud on your Mac using an installed Apple voice or loca
 curl --data-binary 'Hello from Skydive Talk.' http://127.0.0.1:7333/speak
 ```
 
-**Terminal** — With local requests on, the bundled `skydive` command works like `say`. [Add it to your PATH](Docs/Guide.md#use-the-skydive-command) once.
+**Terminal** — With local requests on, the bundled `sdtalk` command works like `say`. [Add it to your PATH](Docs/Guide.md#use-the-sdtalk-command) once.
 
 ```sh
-skydive "Build finished"
+sdtalk "Build finished"
 ```
 
 **Claude Code** — Choose **Help → Claude Skill** and save the file. Claude can then talk to you when you ask it to.

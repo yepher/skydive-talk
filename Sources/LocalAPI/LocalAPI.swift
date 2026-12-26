@@ -1,4 +1,4 @@
-/// JSON shared by the app's loopback server and the skydive command.
+/// JSON shared by the app's loopback server and the sdtalk command.
 public enum LocalAPI {
     public static let port: UInt16 = 7333
     public static let bundleID = "com.yepher.SkydiveTalk"

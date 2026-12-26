@@ -2,13 +2,13 @@ import AppKit
 import LocalAPI
 
 @main
-struct Skydive {
+struct SDTalk {
     static func main() async {
         do {
             try await run(Options(Array(CommandLine.arguments.dropFirst())))
         } catch {
             let failure = error as? Failure ?? Failure(message: error.localizedDescription)
-            FileHandle.standardError.write(Data("skydive: \(failure.message)\n".utf8))
+            FileHandle.standardError.write(Data("sdtalk: \(failure.message)\n".utf8))
             exit(failure.code)
         }
     }

@@ -149,7 +149,7 @@ Use the same three-step workflow with the following options on clean local `main
 | `--public-key`, `--account` | Expected public Ed25519 key and the name of an existing, app-specific Sparkle Keychain account. The SDK's lookup-only `generate_keys -p` must return the same key. |
 | `--developer-id` | Exact Developer ID Application identity including team ID. The account owner submits separately. |
 
-The script signs Sparkle's XPC services, Autoupdate, Updater.app, framework, `skydive` command and app in order. It preserves Downloader entitlements. The final signed feed identifies this app, minimum OS and arm64 requirement. External release notes would also need signing.
+The script signs Sparkle's XPC services, Autoupdate, Updater.app, framework, `sdtalk` command and app in order. It preserves Downloader entitlements. The final signed feed identifies this app, minimum OS and arm64 requirement. External release notes would also need signing.
 
 Successful output stays under `ReleaseArtifacts/signed-…/`. There is one ZIP for both installation and updates. No DMG, model, tags or automatic publication. After a separate authorization, verify SHA256SUMS and test a staged upgrade. Upload the immutable ZIP before replacing appcast.xml, preserving the signed bytes. Back up the last published XML for the next release.
 

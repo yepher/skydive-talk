@@ -284,7 +284,7 @@ def package(src, args):
         check_payload(app, args.with_starter)
     else:
         app = build_app(src, info, args)
-    for binary in ("MacOS/SkydiveTalk", "Helpers/skydive"):
+    for binary in ("MacOS/SkydiveTalk", "Helpers/sdtalk"):
         run("lipo", app / "Contents" / binary, "-verify_arch", "arm64")
     run("codesign", "--verify", "--deep", "--strict", app)
     meta = plistlib.loads((app / "Contents/Info.plist").read_bytes())
@@ -331,7 +331,7 @@ def signing_targets(app, args):
         code = framework / "Versions/B"
         yield from (code / "XPCServices/Installer.xpc", code / "XPCServices/Downloader.xpc",
                     code / "Autoupdate", code / "Updater.app", framework)
-    yield app / "Contents/Helpers/skydive"
+    yield app / "Contents/Helpers/sdtalk"
     yield app
 
 
@@ -340,7 +340,7 @@ def sign_app(app, meta, args):
         meta.update(SUFeedURL=args.feed_url, SUPublicEDKey=args.public_key)
         (app / "Contents/Info.plist").write_bytes(plistlib.dumps(meta))
     for target in signing_targets(app, args):
-        keep = {"Downloader.xpc": "entitlements", "skydive": "identifier"}.get(target.name)
+        keep = {"Downloader.xpc": "entitlements", "sdtalk": "identifier"}.get(target.name)
         preserve = [f"--preserve-metadata={keep}"] if keep else []
         run("codesign", "--force", "--sign", args.developer_id, "--options", "runtime",
             "--timestamp", *preserve, target)

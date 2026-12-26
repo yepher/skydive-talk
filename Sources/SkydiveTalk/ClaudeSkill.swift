@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Instructions that teach Claude Code to use the skydive command. Only an
+/// Instructions that teach Claude Code to use the sdtalk command. Only an
 /// explicit save writes a file.
 enum ClaudeSkill {
     enum SaveResult { case saved, unchanged, differs }
