@@ -497,6 +497,22 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse(any(c[0] in ("generate_keys", "sign_update", "xcrun", "spctl") or
                              "--sign" in c for c in self.commands))
 
+    def test_notes_are_embedded_only_in_feeds(self):
+        self.starter_fixture()
+        notes = self.root / "notes.md"
+        notes.write_text("- Speak & <listen>\n")
+        args = r.options([*COMBINED, "--first-release"])
+        final = self.handoff(args)[2]
+        final.notes = notes
+        description = ET.parse(r.prepare(final) / "appcast.xml").find("channel/item/description")
+        self.assertEqual(description.text, "- Speak & <listen>\n")
+        self.assertEqual(description.get(f"{{{r.NS}}}format"), "markdown")
+        with self.assertRaisesRegex(r.Failure, "preview or final"):
+            r.options([*COMBINED, "--first-release", "--notes", str(notes)])
+        notes.write_text(" \n")
+        with self.assertRaisesRegex(r.Failure, "nonempty"):
+            r.options([*DRY, "--notes", str(notes)])
+
     def test_combined_release_and_versioned_links(self):
         self.starter_fixture()
         out = self.complete(r.options([*COMBINED, "--first-release"]))

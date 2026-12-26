@@ -1,6 +1,32 @@
-# Local release preparation
+# Releases
 
-Develop on `develop`. Reserve `main` for reviewed releases. The script uses macOS tools and Xcode's Python 3.9 or newer. It cannot submit for notarization, use a notary profile, push, tag, publish or contact an update feed. The three steps below apply to all distribution channels.
+## Publish a release
+
+Maintainers publish from a clean `main` that matches `origin/main`.
+
+```sh
+Packaging/publish.sh --dry-run   # Build and package only; no Apple or GitHub upload
+Packaging/publish.sh             # Release the next patch version after the latest tag
+Packaging/publish.sh 0.3.0       # Release a specific version
+```
+
+The script builds, tests and signs the app with Heart and Sparkle, sends it to Apple, staples it, signs the update feed, tags the commit and publishes the GitHub release. It then downloads the live files and compares them. Publishing is what offers the update to users, through **Check for Updates…**. The build number is always one above the last release's.
+
+Write notes in `Packaging/ReleaseNotes/vX.Y.Z.md` and commit them first. They appear in the update window and on GitHub. Without that file, the commit subjects since the last release are used.
+
+Do not commit to `main` while it runs. If it stops partway, run it again with the same version from the same commit. It reuses the signed build and Apple's answer.
+
+One-time setup needs a Developer ID Application certificate, `gh` signed in, the `skydive-talk` Sparkle key in the Keychain, the cached Sparkle SDK and starter described below, and a notary profile.
+
+```sh
+xcrun notarytool store-credentials skydive-notary --apple-id YOUR_APPLE_ID --team-id YOUR_TEAM_ID
+```
+
+`SKYDIVE_NOTARY_PROFILE` and `SKYDIVE_SIGN_IDENTITY` override the profile and certificate.
+
+## Local release preparation
+
+`publish.sh` runs `release.py` for the steps below. Use them directly for a manual handoff. Develop on `develop`. Reserve `main` for reviewed releases. `release.py` uses macOS tools and Xcode's Python 3.9 or newer. It cannot submit for notarization, use a notary profile, push, tag, publish or contact an update feed. The three steps below apply to all distribution channels.
 
 ## GitHub Releases with Heart and Sparkle
 

@@ -105,6 +105,7 @@ def options(argv):
     p.add_argument("--account", help="Existing Sparkle Keychain account name")
     p.add_argument("--developer-id", help="Exact Developer ID Application identity including team ID")
     p.add_argument("--notary-result", type=Path, help="User-saved JSON response with Accepted status")
+    p.add_argument("--notes", type=Path, help="Markdown release notes embedded in the signed feed")
     p.add_argument("--accepted-sha256", help="Independently recorded hash of the submitted ZIP")
     history = p.add_mutually_exclusive_group()
     history.add_argument("--first-release", action="store_true")
@@ -118,6 +119,10 @@ def options(argv):
     else:
         require(args.notary_result is None and args.accepted_sha256 is None,
                 "Acceptance evidence is only used with --finalize")
+    if args.notes:
+        require(not args.github_only and not args.prepare_submission, "Notes belong to a preview or final feed")
+        require(args.notes.is_file() and args.notes.stat().st_size <= 65536 and args.notes.read_text("utf-8").strip(),
+                "Expected a short, nonempty UTF-8 notes file")
     require(not args.with_starter or args.github_only or args.github_releases,
             "Choose --github-only or --github-releases for the bundled starter")
     if args.github_releases:
@@ -400,6 +405,9 @@ def write_feed(output, package_file, meta, args, signer):
                        ("minimumSystemVersion", meta["LSMinimumSystemVersion"]),
                        ("hardwareRequirements", "arm64")):
         ET.SubElement(item, f"{{{NS}}}{key}").text = value
+    if args.notes:
+        # Embedded notes are covered by the feed signature.
+        ET.SubElement(item, "description", {f"{{{NS}}}format": "markdown"}).text = args.notes.read_text("utf-8")
     enclosure = ET.SubElement(item, "enclosure", url=asset_url(args, package_file.name),
                               type="application/octet-stream", length=str(package_file.stat().st_size))
     if not args.dry_run:
