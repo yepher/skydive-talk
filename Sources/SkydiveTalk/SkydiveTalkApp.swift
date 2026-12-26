@@ -52,6 +52,7 @@ struct SkydiveTalkApp: App {
             }
             CommandGroup(replacing: .help) {
                 ShowHelp()
+                ShowClaudeSkill()
             }
         }
 
@@ -59,6 +60,14 @@ struct SkydiveTalkApp: App {
             HowToUse()
         }
         .defaultSize(width: 680, height: 650)
+        .windowResizability(.contentMinSize)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+
+        Window("Claude Skill", id: ClaudeSkillView.windowID) {
+            ClaudeSkillView()
+        }
+        .defaultSize(width: 680, height: 620)
         .windowResizability(.contentMinSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)

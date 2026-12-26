@@ -22,6 +22,8 @@ curl --data-binary 'Hello from Skydive Talk.' http://127.0.0.1:7333/speak
 skydive "Build finished"
 ```
 
+**Claude Code** — Choose **Help → Claude Skill** and save the file. Claude can then talk to you when you ask it to.
+
 **Pause monitoring** pauses clipboard reads. **Stop speech** clears playback and the queue. Open **Help → How to Use Skydive Talk** for voice options and examples.
 
 <img src="Docs/SkydiveTalk.png" alt="Skydive Talk with clipboard monitoring on, macOS voice Samantha selected, and a marked speech example" width="530">

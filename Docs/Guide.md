@@ -96,6 +96,14 @@ skydive --stop
 - Speaking or listing voices opens the app in the background if needed. It starts with macOS speech, as on any launch. The command never turns on local requests, changes the model or falls back to `say`.
 - The 16 KiB and queue limits apply. Split longer files.
 
+## Let Claude Code talk to you
+
+1. Turn on **Allow requests from apps on this Mac** in the main window.
+2. Choose **Help → Claude Skill** and click **Save for Claude Code**. This writes `~/.claude/skills/skydive-talk/SKILL.md`. If a different version is there, the app asks before replacing it. **Save As…** saves a copy elsewhere, such as a project's `.claude/skills/skydive-talk/` folder.
+3. Start a new Claude Code session and ask it to tell you something out loud.
+
+The skill explains the `skydive` command, asks Claude to speak only when you want it to, and tells it to keep private details out of speech. It works with or without the command on your `PATH` if the app is in Applications. Claude Code may ask permission to run the command.
+
 ## Exact clipboard protocol
 
 Copy a single plain-text item with one complete envelope, without the Markdown fences. Valid examples for an installed macOS voice and the Kokoro starter voice follow.

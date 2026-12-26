@@ -58,7 +58,7 @@ struct HowToUse: View {
                 section("Speak from another program", symbol: "terminal") {
                     Text("In the main window, turn on **Allow requests from apps on this Mac**. It is off by default. Then a script or coding agent can send plain text or a marked block without using the clipboard.")
                     example(Self.localExample)
-                    Text("Each reply says whether the text was accepted. **GET /status** reports playback and **POST /stop** clears the queue. The bundled **skydive** command wraps this for Terminal. The project guide explains how to install it. Any program on this Mac can use it. Other computers and web pages cannot. It works while clipboard monitoring is paused.")
+                    Text("Each reply says whether the text was accepted. **GET /status** reports playback and **POST /stop** clears the queue. The bundled **skydive** command wraps this for Terminal. The project guide explains how to install it. To let Claude Code talk to you, choose **Help → Claude Skill**. Any program on this Mac can use it. Other computers and web pages cannot. It works while clipboard monitoring is paused.")
                 }
                 Divider()
                 section("Pause, stop and queue", symbol: "text.line.first.and.arrowtriangle.forward") {

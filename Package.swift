@@ -18,7 +18,7 @@ let package = Package(
         .target(name: "LocalAPI"),
         .executableTarget(name: "skydive", dependencies: ["LocalAPI"]),
         .executableTarget(name: "SkydiveTalk", dependencies: ["KokoroTTS", "LocalAPI"],
-                          resources: [.copy("HostedManifest.json")]),
+                          resources: [.copy("HostedManifest.json"), .copy("ClaudeSkill.md")]),
         .testTarget(name: "SkydiveTalkTests", dependencies: ["SkydiveTalk", "skydive", "LocalAPI"])
     ]
 )
